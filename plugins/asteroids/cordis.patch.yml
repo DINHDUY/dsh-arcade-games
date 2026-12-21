@@ -1,0 +1,3 @@
+- insert:
+    - id: asteroids
+      name: '@local/asteroids'
