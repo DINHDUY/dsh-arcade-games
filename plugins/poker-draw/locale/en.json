@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Poker Draw",
+    "description": "A canvas five-card draw poker game against three AI opponents: hold cards, draw replacements, and win hands from High Card up to Straight Flush, with a left-nav entry plus a main panel."
+  }
+}
