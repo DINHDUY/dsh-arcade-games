@@ -1,0 +1,3 @@
+- insert:
+    - id: wordle
+      name: '@local/wordle'
