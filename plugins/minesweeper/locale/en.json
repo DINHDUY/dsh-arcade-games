@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Minesweeper",
+    "description": "Classic Minesweeper on canvas: reveal cells, flag mines and clear the board without detonating — first-click safety, flood-fill cascades, chord reveals and beginner/intermediate/expert difficulties. Adds a left-nav entry plus a main panel."
+  }
+}
