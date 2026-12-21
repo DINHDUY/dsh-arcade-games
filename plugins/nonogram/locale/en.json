@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Nonogram",
+    "description": "A canvas Nonogram (Picross) logic puzzle: read the row and column number hints, fill and mark cells to reveal the hidden picture, with multiple levels and a left-nav entry."
+  }
+}
