@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Video Poker",
+    "description": "A client-side Jacks-or-Better video poker table: bet chips, hold and draw cards, climb the paytable from Jacks or Better to the Royal Flush, with a left-nav entry plus a main panel."
+  }
+}
