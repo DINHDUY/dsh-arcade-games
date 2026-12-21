@@ -1,0 +1,3 @@
+- insert:
+    - id: dots-and-boxes
+      name: '@local/dots-and-boxes'
