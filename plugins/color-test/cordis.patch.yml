@@ -1,0 +1,3 @@
+- insert:
+    - id: color-test
+      name: '@local/color-test'
