@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#1b2a12" stroke="rgba(139, 195, 74, 0.5)" stroke-width="2"/>
+  <!-- dirt mound with a dark hole -->
+  <ellipse cx="28" cy="47" rx="20" ry="10" fill="#5d4037"/>
+  <ellipse cx="28" cy="46" rx="12" ry="5.5" fill="#26140e"/>
+  <!-- mole head popping out of the hole -->
+  <circle cx="19" cy="24" r="4" fill="#8d6e63"/>
+  <circle cx="37" cy="24" r="4" fill="#8d6e63"/>
+  <circle cx="28" cy="33" r="12" fill="#8d6e63"/>
+  <ellipse cx="28" cy="37" rx="7" ry="5.5" fill="#d7ccc8"/>
+  <circle cx="24" cy="31" r="2" fill="#26140e"/>
+  <circle cx="32" cy="31" r="2" fill="#26140e"/>
+  <ellipse cx="28" cy="35.5" rx="3" ry="2.4" fill="#f06292"/>
+  <!-- mallet swung above -->
+  <rect x="43" y="7" width="15" height="10" rx="3" fill="#f9a825" transform="rotate(35 50.5 12)"/>
+  <rect x="46.5" y="15" width="4.5" height="17" rx="2" fill="#a1887f" transform="rotate(35 48.75 23.5)"/>
+</svg>
