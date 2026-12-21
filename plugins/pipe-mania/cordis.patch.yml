@@ -1,0 +1,3 @@
+- insert:
+    - id: pipe-mania
+      name: '@local/pipe-mania'
