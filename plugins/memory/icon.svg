@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(142, 162, 255, 0.5)" stroke-width="2"/>
+  <!-- face-down card -->
+  <g transform="rotate(-8 19 32)">
+    <rect x="6" y="13" width="26" height="38" rx="4" fill="#2b3a67" stroke="#8ea2ff" stroke-width="2"/>
+    <rect x="11" y="18" width="16" height="28" rx="2" fill="none" stroke="#8ea2ff" stroke-width="1.5" opacity="0.7"/>
+  </g>
+  <!-- face-up card with a star -->
+  <g transform="rotate(6 43 33)">
+    <rect x="30" y="14" width="26" height="38" rx="4" fill="#f6f7fb" stroke="#ffb84d" stroke-width="2"/>
+    <polygon points="43,23 45.65,29.36 52.51,29.91 47.28,34.39 48.88,41.09 43,37.5 37.12,41.09 38.72,34.39 33.49,29.91 40.35,29.36" fill="#ffb84d"/>
+  </g>
+</svg>
