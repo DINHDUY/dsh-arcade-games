@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Snakes & Ladders",
+    "description": "A pure-client canvas take on the classic board race: roll the die, climb ladders, dodge snakes, and be the first token to land exactly on 100, with a left-nav entry plus a main panel."
+  }
+}
