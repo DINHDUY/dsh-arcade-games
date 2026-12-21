@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(63, 208, 201, 0.45)" stroke-width="2"/>
+  <!-- Glider 1 -->
+  <rect x="28" y="12" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="29" y="14" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="24" y="16" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="25" y="16" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="26" y="16" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <!-- Glider 2 -->
+  <rect x="16" y="28" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="17" y="30" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="12" y="32" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="13" y="32" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="14" y="32" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <!-- Glider 3 -->
+  <rect x="44" y="44" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="45" y="46" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="40" y="48" width="5" height="5" rx="1" fill="#3fd0c9"/>
+  <rect x="41" y="48" width="5" height="5" rx="1" fill="rgba(63, 208, 201, 0.75)"/>
+  <rect x="42" y="48" width="5" height="5" rx="1" fill="#3fd0c9"/>
+</svg>
