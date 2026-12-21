@@ -1,0 +1,3 @@
+- insert:
+    - id: lights-out
+      name: '@local/lights-out'
