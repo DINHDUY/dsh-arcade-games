@@ -1,0 +1,10 @@
+{
+  "panel.label": "Fruit Slicer",
+  "title": "Fruit Slicer",
+  "controls": "Slice: swipe the blade with the mouse or finger · Start: Enter / Space",
+  "score": "SCORE",
+  "combo": "COMBO",
+  "lives": "LIVES",
+  "gameOver": "GAME OVER",
+  "pressStart": "PRESS ENTER OR SPACE TO START"
+}
