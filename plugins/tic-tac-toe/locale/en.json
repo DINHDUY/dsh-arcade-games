@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tic-Tac-Toe",
+    "description": "The classic 3x3 Tic-Tac-Toe on canvas: play against a computer opponent or a friend in hotseat mode, with win/draw detection, a highlighted winning line, and a persistent scoreboard. Adds a left-nav entry plus a main panel."
+  }
+}
