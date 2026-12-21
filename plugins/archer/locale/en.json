@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Archer",
+    "description": "A client-side canvas archery range: hold to draw the bow, aim with the pointer, and account for gravity and wind across 3 rounds of 4 arrows, with a left-nav entry plus a main panel."
+  }
+}
