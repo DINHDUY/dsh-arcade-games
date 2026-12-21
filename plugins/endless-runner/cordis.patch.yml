@@ -1,0 +1,3 @@
+- insert:
+    - id: endless-runner
+      name: '@local/endless-runner'
