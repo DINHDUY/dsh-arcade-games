@@ -1,0 +1,3 @@
+- insert:
+    - id: cookie-clicker
+      name: '@local/cookie-clicker'
