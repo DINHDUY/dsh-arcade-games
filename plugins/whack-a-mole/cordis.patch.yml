@@ -1,0 +1,3 @@
+- insert:
+    - id: whack-a-mole
+      name: '@local/whack-a-mole'
