@@ -1,0 +1,10 @@
+{
+  "panel.label": "水果忍者",
+  "title": "水果忍者",
+  "controls": "切水果：用鼠标或手指挥动刀刃 · 开始：回车 / 空格",
+  "score": "分数",
+  "combo": "连击",
+  "lives": "生命",
+  "gameOver": "游戏结束",
+  "pressStart": "按回车或空格开始"
+}
