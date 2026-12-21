@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Solitaire",
+    "description": "A canvas Klondike Solitaire: deal one card at a time, build the foundations up by suit and the tableau down in alternating colors, with a left-nav entry plus a main panel."
+  }
+}
