@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Connect Four",
+    "description": "A canvas Connect Four classic: drop red discs against a simple heuristic AI on a 7×6 board, line up four in a row, and keep the win tally, with a left-nav entry plus a main panel."
+  }
+}
