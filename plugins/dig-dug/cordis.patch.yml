@@ -1,0 +1,3 @@
+- insert:
+    - id: dig-dug
+      name: '@local/dig-dug'
