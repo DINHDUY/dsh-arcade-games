@@ -1,0 +1,3 @@
+- insert:
+    - id: snakes-ladders
+      name: '@local/snakes-ladders'
