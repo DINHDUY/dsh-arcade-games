@@ -1,0 +1,3 @@
+- insert:
+    - id: reaction
+      name: '@local/reaction'
