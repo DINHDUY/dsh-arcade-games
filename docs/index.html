@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DINHDUY/dsh-arcade-games — DeepSeek Harness plugins</title>
+<meta name="description" content="Arcade games as ash-puglins">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --fg: #1c2024;
+  --muted: #57606a;
+  --line: #d0d7de;
+  --accent: #5b4bce;
+  --code-bg: #eff2f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --line: #30363d;
+    --accent: #a99df2;
+    --code-bg: #21262d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.6;
+}
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.25; }
+.tagline { margin: 6px 0 0; color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 22px;
+  margin: 18px 0;
+}
+.card h2 { margin: 0 0 10px; font-size: 17px; }
+.card p { margin: 8px 0; }
+ol { margin: 8px 0; padding-left: 22px; }
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+p code { background: var(--code-bg); border-radius: 4px; padding: 1px 5px; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.badge {
+  display: inline-block;
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>DINHDUY/dsh-arcade-games</h1>
+<p class="tagline">Arcade games as ash-puglins</p>
+<section class="card">
+<h2>DeepSeek Harness plugin workspace</h2>
+<p>This repository is an official pnpm workspace of DeepSeek Harness plugin bundles. Every folder under <code>plugins/</code> is one installable plugin.</p>
+</section>
+<section class="card">
+<h2>Install a plugin with DeepSeek Harness</h2>
+<ol>
+<li>Open DeepSeek Harness and go to <strong>Plugins</strong> (the Plugin Manager).</li>
+<li>Choose <strong>Add plugin</strong> and paste the install spec shown under each plugin below — the repository URL with its <code>#path:</code> subdirectory.</li>
+</ol>
+<p class="muted">The repository itself: <a href="https://github.com/DINHDUY/dsh-arcade-games" target="_blank" rel="noopener">https://github.com/DINHDUY/dsh-arcade-games</a></p>
+</section>
+<section class="card">
+<h2>@local/2048 <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/2048/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/2048</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/2048" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/aim-trainer <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/aim-trainer/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/aim-trainer</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/aim-trainer" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/air-hockey <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/air-hockey/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/air-hockey</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/air-hockey" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/ant-farm <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/ant-farm/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/ant-farm</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/ant-farm" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/aquarium <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/aquarium/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/aquarium</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/aquarium" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/archer <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/archer/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/archer</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/archer" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/asteroids <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/asteroids/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/asteroids</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/asteroids" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/balloon-pop <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/balloon-pop/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/balloon-pop</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/balloon-pop" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/basketball <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/basketball/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/basketball</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/basketball" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/battle-city <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/battle-city/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/battle-city</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/battle-city" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/billiards <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/billiards/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/billiards</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/billiards" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/blackjack <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/blackjack/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/blackjack</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/blackjack" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/blackjack-swap <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/blackjack-swap/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/blackjack-swap</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/blackjack-swap" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/bowling <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/bowling/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/bowling</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/bowling" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/brick-breaker <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/brick-breaker/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/brick-breaker</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/brick-breaker" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/bubble-shooter <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/bubble-shooter/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/bubble-shooter</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/bubble-shooter" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/centipede <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/centipede/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/centipede</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/centipede" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/checkers <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/checkers/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/checkers</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/checkers" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/chess-lite <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/chess-lite/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/chess-lite</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/chess-lite" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/collapse <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/collapse/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/collapse</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/collapse" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/color-test <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/color-test/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/color-test</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/color-test" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/connect-four <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/connect-four/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/connect-four</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/connect-four" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/cookie-clicker <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/cookie-clicker/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/cookie-clicker</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/cookie-clicker" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/cribbage <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/cribbage/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/cribbage</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/cribbage" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/dartboard <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/dartboard/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/dartboard</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/dartboard" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/dig-dug <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/dig-dug/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/dig-dug</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/dig-dug" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/dodge <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/dodge/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/dodge</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/dodge" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/donkey-kong <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/donkey-kong/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/donkey-kong</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/donkey-kong" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/dots-and-boxes <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/dots-and-boxes/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/dots-and-boxes</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/dots-and-boxes" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/egg-catcher <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/egg-catcher/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/egg-catcher</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/egg-catcher" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/endless-runner <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/endless-runner/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/endless-runner</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/endless-runner" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/farkle <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/farkle/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/farkle</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/farkle" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/ffvii <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/ffvii/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/ffvii</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/ffvii" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/fishing <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/fishing/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/fishing</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/fishing" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/flappy-bird <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/flappy-bird/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/flappy-bird</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/flappy-bird" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/flow-free <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/flow-free/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/flow-free</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/flow-free" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/freecell <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/freecell/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/freecell</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/freecell" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/frogger <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/frogger/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/frogger</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/frogger" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/fruit-slicer <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/fruit-slicer/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/fruit-slicer</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/fruit-slicer" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/gomoku <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/gomoku/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/gomoku</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/gomoku" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/hangman <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/hangman/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/hangman</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/hangman" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/hearts <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/hearts/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/hearts</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/hearts" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/hi-lo <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/hi-lo/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/hi-lo</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/hi-lo" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/lemonade <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/lemonade/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/lemonade</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/lemonade" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/life-game <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/life-game/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/life-game</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/life-game" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/lights-out <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+<p>Lights Out — a canvas toggle puzzle presented as a native Harness Web UI panel.</p>
+<p class="muted">Workspace directory: <code>plugins/lights-out/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/lights-out</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/lights-out" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/ludo <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/ludo/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/ludo</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/ludo" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/lunar-lander <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/lunar-lander/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/lunar-lander</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/lunar-lander" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/mastermind <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/mastermind/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/mastermind</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/mastermind" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<section class="card">
+<h2>@local/match-3 <span class="muted">v1.0.0</span></h2>
+<p><span class="badge">Web panel</span></p>
+
+<p class="muted">Workspace directory: <code>plugins/match-3/</code></p>
+<p>Install spec:</p>
+<pre><code>github:DINHDUY/dsh-arcade-games#path:/plugins/match-3</code></pre>
+
+<p><a href="https://github.com/DINHDUY/dsh-arcade-games/tree/main/plugins/match-3" target="_blank" rel="noopener">Browse the source ↗</a></p>
+</section>
+<footer>Published with the DeepSeek Harness plugin-publisher-v2 plugin. The first Pages build can take a few minutes.</footer>
+</main>
+</body>
+</html>
