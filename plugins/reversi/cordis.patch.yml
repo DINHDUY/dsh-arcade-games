@@ -1,0 +1,3 @@
+- insert:
+    - id: reversi
+      name: '@local/reversi'
