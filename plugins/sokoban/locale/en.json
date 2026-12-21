@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sokoban",
+    "description": "A canvas Sokoban puzzle: push every crate onto a target dot across ten hand-checked levels, with undo, restart, and a left-nav entry plus a main panel."
+  }
+}
