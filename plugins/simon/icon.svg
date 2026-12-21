@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <filter id="simon-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#ff5560"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(140, 165, 210, 0.4)" stroke-width="2"/>
+  <!-- top-left red pad, glowing -->
+  <path d="M 8 32 A 24 24 0 0 1 32 8 L 32 23 A 9 9 0 0 0 23 32 Z" fill="#ff5560" filter="url(#simon-glow)"/>
+  <!-- top-right green pad -->
+  <path d="M 32 8 A 24 24 0 0 1 56 32 L 41 32 A 9 9 0 0 0 32 23 Z" fill="#2fbf58"/>
+  <!-- bottom-right amber pad -->
+  <path d="M 56 32 A 24 24 0 0 1 32 56 L 32 41 A 9 9 0 0 0 41 32 Z" fill="#e0a020"/>
+  <!-- bottom-left blue pad -->
+  <path d="M 32 56 A 24 24 0 0 1 8 32 L 23 32 A 9 9 0 0 0 32 41 Z" fill="#3d8fe0"/>
+</svg>
