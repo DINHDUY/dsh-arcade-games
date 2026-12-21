@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Nim",
+    "description": "A canvas Nim subtraction game against an optimal AI: take objects from three piles, and whoever takes the last one wins, with a left-nav entry plus a main panel."
+  }
+}
