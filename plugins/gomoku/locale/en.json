@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gomoku",
+    "description": "A canvas Gomoku (five-in-a-row) duel against a heuristic AI on a 15x15 board, played by click or keyboard with a left-nav entry plus a main panel."
+  }
+}
