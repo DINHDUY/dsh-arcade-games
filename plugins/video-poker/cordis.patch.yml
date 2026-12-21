@@ -1,0 +1,3 @@
+- insert:
+    - id: video-poker
+      name: '@local/video-poker'
