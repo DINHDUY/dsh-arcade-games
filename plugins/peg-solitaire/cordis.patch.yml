@@ -1,0 +1,3 @@
+- insert:
+    - id: peg-solitaire
+      name: '@local/peg-solitaire'
