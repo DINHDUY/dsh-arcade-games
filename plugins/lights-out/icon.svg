@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="lo-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff3d0"/>
+      <stop offset="45%" stop-color="#ffc860"/>
+      <stop offset="100%" stop-color="rgba(255,140,30,0)"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(255, 190, 90, 0.4)" stroke-width="2"/>
+  <!-- lit dots -->
+  <circle cx="32" cy="16" r="10" fill="url(#lo-glow)"/>
+  <circle cx="32" cy="16" r="4" fill="#fff8e8"/>
+  <circle cx="16" cy="32" r="10" fill="url(#lo-glow)"/>
+  <circle cx="16" cy="32" r="4" fill="#fff8e8"/>
+  <circle cx="32" cy="32" r="10" fill="url(#lo-glow)"/>
+  <circle cx="32" cy="32" r="4" fill="#fff8e8"/>
+  <circle cx="48" cy="48" r="10" fill="url(#lo-glow)"/>
+  <circle cx="48" cy="48" r="4" fill="#fff8e8"/>
+  <!-- dark dots -->
+  <circle cx="16" cy="16" r="5" fill="#1c2438" stroke="rgba(140, 165, 210, 0.25)" stroke-width="1"/>
+  <circle cx="48" cy="16" r="5" fill="#1c2438" stroke="rgba(140, 165, 210, 0.25)" stroke-width="1"/>
+  <circle cx="48" cy="32" r="5" fill="#1c2438" stroke="rgba(140, 165, 210, 0.25)" stroke-width="1"/>
+  <circle cx="16" cy="48" r="5" fill="#1c2438" stroke="rgba(140, 165, 210, 0.25)" stroke-width="1"/>
+  <circle cx="32" cy="48" r="5" fill="#1c2438" stroke="rgba(140, 165, 210, 0.25)" stroke-width="1"/>
+</svg>
