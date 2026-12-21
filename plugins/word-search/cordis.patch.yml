@@ -1,0 +1,3 @@
+- insert:
+    - id: word-search
+      name: '@local/word-search'
