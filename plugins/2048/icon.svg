@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(237, 194, 46, 0.5)" stroke-width="2"/>
+  <!-- 2x2 grid of classic 2048 tiles -->
+  <rect x="12" y="12" width="18" height="18" rx="3" fill="#eee4da"/>
+  <rect x="34" y="12" width="18" height="18" rx="3" fill="#f2b17e"/>
+  <rect x="12" y="34" width="18" height="18" rx="3" fill="#f67c5f"/>
+  <rect x="34" y="34" width="18" height="18" rx="3" fill="#edc22e"/>
+</svg>
