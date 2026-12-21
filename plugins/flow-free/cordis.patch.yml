@@ -1,0 +1,3 @@
+- insert:
+    - id: flow-free
+      name: '@local/flow-free'
