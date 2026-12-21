@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Yahtzee",
+    "description": "A solo canvas Yahtzee game: roll five dice up to three times per turn, hold the keepers, and fill all thirteen scorecard categories over thirteen rounds."
+  }
+}
