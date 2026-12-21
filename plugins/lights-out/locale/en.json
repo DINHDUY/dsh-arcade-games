@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lights Out",
+    "description": "A canvas Lights Out toggle puzzle: switch off every light by toggling a cell and its neighbours, with rising levels, par scoring, and pointer or keyboard controls."
+  }
+}
