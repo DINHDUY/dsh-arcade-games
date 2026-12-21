@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Dartboard",
+    "description": "A canvas dartboard score attack: hold to charge, release to throw nine darts over three rounds, and chase the bullseye."
+  }
+}
