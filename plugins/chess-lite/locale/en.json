@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chess Lite",
+    "description": "A simplified canvas chess game: you play white against a two-ply AI, with legal-move enforcement, check and checkmate detection, slide animation and a left-nav entry plus a main panel."
+  }
+}
