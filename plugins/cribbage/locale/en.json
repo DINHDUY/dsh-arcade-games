@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cribbage",
+    "description": "A simplified solo Cribbage card game against a CPU: select crib cards, peg to 31, score 15s, pairs and runs, and be first to 121 points, with a left-nav entry plus a main panel."
+  }
+}
