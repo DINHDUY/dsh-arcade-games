@@ -1,0 +1,3 @@
+- insert:
+    - id: tetris
+      name: '@local/tetris'
