@@ -1,0 +1,3 @@
+- insert:
+    - id: penalty-shootout
+      name: '@local/penalty-shootout'
