@@ -1,0 +1,3 @@
+- insert:
+    - id: bubble-shooter
+      name: '@local/bubble-shooter'
