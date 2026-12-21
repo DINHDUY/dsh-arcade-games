@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pong",
+    "description": "A canvas Pong duel: slide your paddle with W/S, arrow keys, or the mouse, out-rally a CPU opponent, and take the match seven points first, with a left-nav entry plus a main panel."
+  }
+}
