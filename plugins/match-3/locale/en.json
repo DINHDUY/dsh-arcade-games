@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Match 3",
+    "description": "A canvas match-3 puzzle: swap adjacent gems to line up three or more, trigger striped and bomb specials, chain cascading combos, and hit the level target before running out of moves, with a left-nav entry plus a main panel."
+  }
+}
