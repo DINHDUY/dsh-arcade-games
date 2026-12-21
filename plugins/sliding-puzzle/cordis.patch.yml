@@ -1,0 +1,3 @@
+- insert:
+    - id: sliding-puzzle
+      name: '@local/sliding-puzzle'
