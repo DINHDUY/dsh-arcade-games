@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Hangman",
+    "description": "A canvas Hangman word-guessing game: pick letters with the keyboard or on-screen keys and guess the word before six wrong guesses draw the figure, with a left-nav entry and a main panel."
+  }
+}
