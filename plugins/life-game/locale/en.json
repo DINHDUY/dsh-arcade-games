@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Game of Life",
+    "description": "A canvas Conway's Game of Life sandbox on a wrapping grid: paint cells, adjust speed, and reach generation 250 to hit the milestone."
+  }
+}
