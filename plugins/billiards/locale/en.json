@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Billiards",
+    "description": "A canvas billiards game: pot all 10 racked balls in 30 shots with drag or keyboard aiming, scratch handling, and win/game-over overlays."
+  }
+}
