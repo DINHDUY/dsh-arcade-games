@@ -1,0 +1,3 @@
+- insert:
+    - id: life-game
+      name: '@local/life-game'
