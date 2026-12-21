@@ -1,0 +1,4 @@
+- insert:
+    - id: ffvii
+      name: '@local/ffvii'
+      config: {}
