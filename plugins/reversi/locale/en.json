@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Reversi",
+    "description": "A canvas Reversi (Othello) duel against a lightweight AI: flank and flip enemy discs, outmaneuver it for the board, with a left-nav entry plus a main panel."
+  }
+}
