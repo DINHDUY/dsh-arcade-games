@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Snake",
+    "description": "A canvas Snake arcade classic: steer with arrows or WASD, eat apples, grow long, and avoid the walls and yourself, with a left-nav entry plus a main panel."
+  }
+}
