@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rock Paper Scissors",
+    "description": "A canvas Rock Paper Scissors duel: pick rock, paper, or scissors against a random machine opponent, first to five round wins takes the match."
+  }
+}
