@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(224, 75, 75, 0.5)" stroke-width="2"/>
+  <!-- grid of covered tiles -->
+  <rect x="12" y="12" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="26" y="12" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="40" y="12" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="12" y="26" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="40" y="26" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="12" y="40" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="26" y="40" width="12" height="12" rx="2" fill="#232b40"/>
+  <rect x="40" y="40" width="12" height="12" rx="2" fill="#232b40"/>
+  <!-- revealed centre tile with a mine -->
+  <rect x="26" y="26" width="12" height="12" rx="2" fill="#c2c6cf"/>
+  <circle cx="32" cy="32" r="3.4" fill="#16181d"/>
+  <line x1="32" y1="27.2" x2="32" y2="36.8" stroke="#16181d" stroke-width="1.4"/>
+  <line x1="27.2" y1="32" x2="36.8" y2="32" stroke="#16181d" stroke-width="1.4"/>
+  <line x1="28.6" y1="28.6" x2="35.4" y2="35.4" stroke="#16181d" stroke-width="1.4"/>
+  <line x1="35.4" y1="28.6" x2="28.6" y2="35.4" stroke="#16181d" stroke-width="1.4"/>
+  <circle cx="30.8" cy="30.8" r="0.9" fill="#ffffff"/>
+  <!-- small flag on the top-right tile -->
+  <line x1="48" y1="14" x2="48" y2="22" stroke="#e04b4b" stroke-width="1.6"/>
+  <polygon points="48,14 48,18 44.5,16" fill="#e04b4b"/>
+</svg>
