@@ -1,0 +1,3 @@
+- insert:
+    - id: nonogram
+      name: '@local/nonogram'
