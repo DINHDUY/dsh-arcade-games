@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="erSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ec8e3"/>
+      <stop offset="1" stop-color="#d9f1f8"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#erSky)"/>
+  <circle cx="50" cy="14" r="5.5" fill="#ffd75e"/>
+  <path d="M8 47 h48" stroke="#5b6470" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <g fill="none" stroke="#2d3142" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30 24 L27 34"/>
+    <path d="M28.6 28 L36 25.5 M28.6 28 L21 31.5"/>
+    <path d="M27 34 L34 37 L32 43.5 M27 34 L19.5 39.5 L14 45"/>
+  </g>
+  <circle cx="32.5" cy="17" r="5.5" fill="#2d3142"/>
+  <g fill="#3f9b43" stroke="#2c6e30" stroke-width="1.5">
+    <rect x="45" y="33" width="5" height="14" rx="2"/>
+    <rect x="41" y="36" width="4" height="7" rx="1.5"/>
+    <rect x="50" y="35" width="4" height="8" rx="1.5"/>
+  </g>
+</svg>
