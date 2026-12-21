@@ -1,0 +1,3 @@
+- insert:
+    - id: spider
+      name: '@local/spider'
