@@ -1,0 +1,3 @@
+- insert:
+    - id: missile-command
+      name: '@local/missile-command'
