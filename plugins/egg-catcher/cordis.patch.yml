@@ -1,0 +1,3 @@
+- insert:
+    - id: egg-catcher
+      name: '@local/egg-catcher'
