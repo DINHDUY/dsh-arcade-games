@@ -1,0 +1,3 @@
+- insert:
+    - id: shooting-gallery
+      name: '@local/shooting-gallery'
