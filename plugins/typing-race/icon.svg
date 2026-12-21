@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(90, 160, 255, 0.45)" stroke-width="2"/>
+  <!-- Speed lines -->
+  <rect x="8" y="14" width="18" height="3" rx="1.5" fill="rgba(126, 200, 255, 0.7)"/>
+  <rect x="12" y="21" width="14" height="3" rx="1.5" fill="rgba(126, 200, 255, 0.45)"/>
+  <rect x="16" y="28" width="10" height="3" rx="1.5" fill="rgba(126, 200, 255, 0.25)"/>
+  <!-- Keyboard row -->
+  <rect x="8" y="36" width="48" height="16" rx="3" fill="#141c33" stroke="rgba(126, 200, 255, 0.5)" stroke-width="1.5"/>
+  <rect x="12" y="40" width="6" height="8" rx="1.5" fill="#3ddc68"/>
+  <rect x="21" y="40" width="6" height="8" rx="1.5" fill="#7ec8ff"/>
+  <rect x="30" y="40" width="6" height="8" rx="1.5" fill="#7ec8ff"/>
+  <rect x="39" y="40" width="6" height="8" rx="1.5" fill="#7ec8ff"/>
+  <rect x="48" y="40" width="5" height="8" rx="1.5" fill="#ffd23e"/>
+  <!-- Rocket accent -->
+  <path d="M46 8 L54 16 L49 17 L47 22 L42 13 Z" fill="#ff5555"/>
+  <circle cx="48.5" cy="14.5" r="1.8" fill="#0b1020"/>
+</svg>
