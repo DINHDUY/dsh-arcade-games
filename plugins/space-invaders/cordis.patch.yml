@@ -1,0 +1,3 @@
+- insert:
+    - id: space-invaders
+      name: '@local/space-invaders'
