@@ -1,0 +1,3 @@
+- insert:
+    - id: mastermind
+      name: '@local/mastermind'
