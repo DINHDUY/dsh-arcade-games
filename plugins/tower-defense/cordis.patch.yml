@@ -1,0 +1,3 @@
+- insert:
+    - id: tower-defense
+      name: '@local/tower-defense'
