@@ -1,0 +1,3 @@
+- insert:
+    - id: connect-four
+      name: '@local/connect-four'
