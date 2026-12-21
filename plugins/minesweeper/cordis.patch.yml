@@ -1,0 +1,3 @@
+- insert:
+    - id: minesweeper
+      name: '@local/minesweeper'
