@@ -1,0 +1,3 @@
+- insert:
+    - id: poker-draw
+      name: '@local/poker-draw'
