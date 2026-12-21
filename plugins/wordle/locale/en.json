@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wordle",
+    "description": "A canvas Wordle puzzle: guess the hidden five-letter word in six tries with color-coded tile feedback, an on-screen keyboard, and a win streak."
+  }
+}
