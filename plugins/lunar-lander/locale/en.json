@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lunar Lander",
+    "description": "A canvas lunar-lander physics game: thrust against gravity, steer with lateral thrusters, and touch down gently on the lit landing pads before your fuel runs out."
+  }
+}
