@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "2048",
+    "description": "The classic 2048 puzzle on canvas: slide numbered tiles to merge matching values and reach 2048, with smooth animations and a saved high score. Adds a left-nav entry plus a main panel."
+  }
+}
