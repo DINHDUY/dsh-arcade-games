@@ -1,0 +1,3 @@
+- insert:
+    - id: balloon-pop
+      name: '@local/balloon-pop'
