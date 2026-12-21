@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#0b1020" stroke="rgba(126, 200, 255, 0.45)" stroke-width="2"/>
+  <!-- Enemy missile trails streaking down. -->
+  <line x1="14" y1="10" x2="21" y2="26" stroke="rgba(255, 120, 110, 0.85)" stroke-width="2"/>
+  <line x1="33" y1="8" x2="31" y2="24" stroke="rgba(255, 120, 110, 0.85)" stroke-width="2"/>
+  <line x1="50" y1="10" x2="43" y2="26" stroke="rgba(255, 120, 110, 0.85)" stroke-width="2"/>
+  <!-- Player interceptor streaks. -->
+  <line x1="12" y1="46" x2="19" y2="33" stroke="#4fd8ff" stroke-width="2"/>
+  <line x1="52" y1="46" x2="45" y2="33" stroke="#4fd8ff" stroke-width="2"/>
+  <!-- Blast ring. -->
+  <circle cx="32" cy="28" r="6" fill="none" stroke="#ffd23e" stroke-width="2"/>
+  <!-- Ground line. -->
+  <rect x="8" y="48" width="48" height="3" fill="#22304e"/>
+  <!-- Three missile silos. -->
+  <polygon points="8,48 16,48 12,38" fill="#9fb3d1"/>
+  <polygon points="28,48 36,48 32,38" fill="#9fb3d1"/>
+  <polygon points="48,48 56,48 52,38" fill="#9fb3d1"/>
+  <!-- Two city domes between the silos. -->
+  <path d="M 17 48 A 5 5 0 0 1 27 48 Z" fill="#3aa0ff"/>
+  <path d="M 37 48 A 5 5 0 0 1 47 48 Z" fill="#3aa0ff"/>
+</svg>
