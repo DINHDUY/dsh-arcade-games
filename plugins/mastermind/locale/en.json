@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mastermind",
+    "description": "Crack the hidden four-peg color code in ten guesses. Black pegs: right color, right spot. White pegs: right color, wrong spot."
+  }
+}
