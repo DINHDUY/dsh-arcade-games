@@ -1,0 +1,3 @@
+- insert:
+    - id: freecell
+      name: '@local/freecell'
