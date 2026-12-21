@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Spider Solitaire",
+    "description": "A canvas one-suit Spider Solitaire: build descending spade runs, deal from the stock, and clear all eight K-to-A sequences, with a left-nav entry plus a main panel."
+  }
+}
