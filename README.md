@@ -4,6 +4,16 @@ Arcade games as dsh-plugins
 
 A pnpm workspace of DeepSeek Harness plugin bundles. Every folder under `plugins/` is an independent bundle package: it carries its own `package.json` (declaring `dsh.bundle.patch`), its `cordis.patch.yml`, and its sources.
 
+## Play in the browser (GitHub Pages)
+
+Every game is also playable at **<https://dinhduy.github.io/dsh-arcade-games/>** — a fully static host under [`docs/`](docs/) that runs the browser halves of the plugins with React 18 + Cordis, no backend.
+
+Publishing flow:
+
+1. `node docs/sync.mjs` discovers every publishable bundle under `plugins/` (a directory with `package.json` + a `client.js` containing the `__ModuleLoader__.load` marker) and mirrors its browser half byte-identical into `docs/plugins/<name>/` (generated output, git-ignored). `--check` verifies the mirrors in CI.
+2. Every push to `main` runs [.github/workflows/pages.yml](.github/workflows/pages.yml), which re-syncs, verifies, and deploys `docs/` to GitHub Pages (workflow build type).
+3. `docs/build-vendor.mjs` rebuilds the vendored Cordis bundle when the runtime version changes; the React UMD builds live in `docs/vendor/`.
+
 ## Install a plugin with DeepSeek Harness
 
 Each plugin installs from this repository with the repository URL plus a `#path:` subdirectory spec:
@@ -1501,7 +1511,3 @@ The repository is an official pnpm workspace: run `pnpm install` at the root to 
 ## License
 
 Released under the MIT.
-
----
-
-Published with the DeepSeek Harness **plugin-publisher-v2** plugin.

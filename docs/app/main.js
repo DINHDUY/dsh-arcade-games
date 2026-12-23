@@ -1,0 +1,254 @@
+// Host shell for the static GitHub Pages game host.
+//
+// Boots a real Cordis context, provides the `slots` and `locale` services
+// that every plugin bundle injects, loads each mirrored browser bundle
+// through its factory(require) surface, and renders the sidebar nav plus
+// the active panel with React 18.
+import { Context } from '../vendor/cordis.js';
+
+const React = window.React;
+const ReactDOM = window.ReactDOM;
+
+const statusEl = document.getElementById('status');
+const navEl = document.getElementById('nav');
+const mainEl = document.getElementById('main');
+
+function setStatus(text, isError) {
+  statusEl.textContent = text || '';
+  statusEl.classList.toggle('error', !!isError);
+}
+
+function fail(err) {
+  console.error(err);
+  setStatus('Host failed to boot: ' + ((err && err.message) || err), true);
+}
+
+// --- require() shim ------------------------------------------------------
+// Bundles may require('react') / require('react-dom') from the host.
+// CJS .default interop via Proxy keeps `import`-style destructuring happy.
+function interop(mod) {
+  return new Proxy(mod, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      if (prop === 'default') return target;
+      return undefined;
+    },
+    has() {
+      return true;
+    },
+  });
+}
+
+const REACT_DOM_CLIENT = interop(ReactDOM);
+
+function requireShim(name) {
+  if (name === 'react') return React;
+  if (name === 'react-dom' || name === 'react-dom/client') return REACT_DOM_CLIENT;
+  throw new Error('the static host cannot provide module "' + name + '"');
+}
+
+// --- Host services ---------------------------------------------------------
+
+const sidebarEntries = new Map(); // id -> { id, order, label, Icon }
+const mainPanels = new Map(); // key -> { options, Component }
+
+const slotsService = {
+  /**
+   * Run an injection callback once and track whatever it registered.
+   * The bundle wraps this in ctx.effect, so returning a disposer keeps
+   * cordis happy; the callback itself is invoked immediately.
+   */
+  inject(name, callback) {
+    let result;
+    try {
+      result = callback();
+    } catch (err) {
+      console.error('[slots] injection failed for ' + name, err);
+    }
+    const dispose = typeof result === 'function' ? result : null;
+    return () => {
+      if (dispose) {
+        try {
+          dispose();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    };
+  },
+
+  register(options, Component) {
+    if (options.name === 'sidebar.panellist') {
+      const id = options.id;
+      sidebarEntries.set(id, {
+        id,
+        order: typeof options.order === 'number' ? options.order : 1000,
+        label: options.label,
+        Icon: Component,
+      });
+      renderNav();
+      return () => {
+        if (sidebarEntries.get(id)?.id === id) sidebarEntries.delete(id);
+        renderNav();
+      };
+    }
+    if (options.name === 'main') {
+      const key = options.key;
+      mainPanels.set(key, { options, Component });
+      return () => {
+        if (mainPanels.get(key)?.Component === Component) mainPanels.delete(key);
+        if (currentKey === key) {
+          currentKey = null;
+          unmountMain();
+          mainEl.innerHTML = '';
+        }
+      };
+    }
+    console.warn('[slots] unknown slot', options.name);
+    return () => {};
+  },
+};
+
+// ns -> dictionary. Bundles register their whole locale container
+// ({ en: {...}, zh: {...}, ... }); a flat dictionary is also accepted.
+const dictionaries = new Map();
+const pageLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+
+const localeService = {
+  register(ns, dict) {
+    dictionaries.set(ns, dict || {});
+    return () => dictionaries.delete(ns);
+  },
+  bind(ns) {
+    return function t(key) {
+      const dict = dictionaries.get(ns);
+      if (!dict) return key;
+      const locale =
+        dict[pageLang] && typeof dict[pageLang] === 'object'
+          ? dict[pageLang]
+          : dict.en && typeof dict.en === 'object'
+            ? dict.en
+            : dict;
+      return typeof locale[key] === 'string' ? locale[key] : key;
+    };
+  },
+};
+
+// --- Rendering -------------------------------------------------------------
+
+const h = React.createElement;
+const navRoot = ReactDOM.createRoot(navEl);
+let mainRoot = null;
+let currentKey = null;
+
+function unmountMain() {
+  if (mainRoot) {
+    try {
+      mainRoot.unmount();
+    } catch (err) {
+      console.error(err);
+    }
+    mainRoot = null;
+  }
+}
+
+function selectPanel(key) {
+  const entry = mainPanels.get(key);
+  if (!entry) return;
+  // Unmount the previous root BEFORE clearing the container, otherwise
+  // stale components keep re-rendering into the new root.
+  unmountMain();
+  mainEl.innerHTML = '';
+  currentKey = key;
+  mainRoot = ReactDOM.createRoot(mainEl);
+  // Bundles read locale via props.t and (a few, e.g. mastermind/asteroids)
+  // via props.inject.t — satisfy both shapes.
+  const injected = entry.options.inject ? entry.options.inject() : {};
+  mainRoot.render(h(entry.Component, { ...injected, inject: injected }));
+  renderNav();
+}
+
+function sortedSidebar() {
+  return [...sidebarEntries.values()].sort((a, b) => a.order - b.order);
+}
+
+function renderNav() {
+  const entries = sortedSidebar();
+  navRoot.render(
+    h(
+      'ul',
+      { className: 'nav-list' },
+      entries.map((entry) =>
+        h(
+          'li',
+          { key: entry.id },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'nav-item' + (entry.id === currentKey ? ' active' : ''),
+              title: typeof entry.label === 'string' ? entry.label : entry.id,
+              onClick: () => selectPanel(entry.id),
+            },
+            entry.Icon ? h(entry.Icon, { size: 22 }) : null,
+            h('span', { className: 'nav-label' }, labelOf(entry)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function labelOf(entry) {
+  try {
+    return typeof entry.label === 'function' ? entry.label() : entry.label || entry.id;
+  } catch {
+    return entry.id;
+  }
+}
+
+// --- Boot ------------------------------------------------------------------
+
+async function boot() {
+  const bundles = await window.__ModuleLoader__.whenReady();
+
+  const root = new Context();
+  const host = root.plugin({
+    name: 'pages-host',
+    apply(ctx) {
+      ctx.provide('slots', slotsService);
+      ctx.provide('locale', localeService);
+    },
+  });
+  await host.settle();
+
+  const errors = [];
+  for (const { id, factory } of bundles) {
+    try {
+      const surface = factory(requireShim);
+      const fiber = root.plugin(surface);
+      const snapshot = await fiber.settle();
+      if (snapshot.state === 'FAILED') throw snapshot.reason;
+      if (snapshot.state === 'PENDING') {
+        throw new Error('bundle never activated (missing: ' + snapshot.missing.join(', ') + ')');
+      }
+    } catch (err) {
+      console.error('[host] bundle ' + id + ' failed', err);
+      errors.push(id);
+    }
+  }
+
+  // Auto-select the first sidebar entry.
+  const entries = sortedSidebar();
+  if (entries.length) selectPanel(entries[0].id);
+
+  const loaded = bundles.length - errors.length;
+  setStatus(
+    errors.length
+      ? loaded + ' game(s) loaded, ' + errors.length + ' failed: ' + errors.join(', ')
+      : loaded + ' game' + (loaded === 1 ? '' : 's') + ' loaded',
+    errors.length > 0,
+  );
+}
+
+boot().catch(fail);
