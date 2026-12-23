@@ -14,6 +14,11 @@ Publishing flow:
 2. Every push to `main` runs [.github/workflows/pages.yml](.github/workflows/pages.yml), which re-syncs, verifies, and deploys `docs/` to GitHub Pages (workflow build type).
 3. `docs/build-vendor.mjs` rebuilds the vendored Cordis bundle when the runtime version changes; the React UMD builds live in `docs/vendor/`.
 
+Known harmless 404s on the static host (bundles degrade gracefully; per the repo rules the plugins are never modified):
+
+- **ffvii** POSTs to the root-absolute `/api/ffvii.rpc` (host-side narrative engine); the panel catches the failure and falls back to its built-in deterministic play.
+- **whack-a-mole** loads `./icon.svg` relative to the page root; the nav entry simply shows its text label.
+
 ## Install a plugin with DeepSeek Harness
 
 Each plugin installs from this repository with the repository URL plus a `#path:` subdirectory spec:
