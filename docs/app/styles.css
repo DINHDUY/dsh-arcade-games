@@ -76,6 +76,21 @@ header.app-header {
   flex: 0 0 auto;
 }
 
+.nav-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--header-fg);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.nav-toggle:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 header.app-header h1 {
   margin: 0;
   font-size: 17px;
@@ -103,9 +118,25 @@ header.app-header a:hover {
 nav#nav {
   flex: 0 0 208px;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--nav-bg);
   border-right: 1px solid var(--dsw-alias-border);
   padding: 8px 0;
+  transition: flex-basis 0.15s ease;
+}
+
+/* Collapsed: icon-only strip. */
+.app-body.nav-collapsed nav#nav {
+  flex-basis: 52px;
+}
+
+.app-body.nav-collapsed .nav-item {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+.app-body.nav-collapsed .nav-label {
+  display: none;
 }
 
 .nav-list {
@@ -184,10 +215,21 @@ main#main {
 
 @media (max-width: 640px) {
   nav#nav {
-    flex-basis: 56px;
+    flex-basis: 52px;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 7px 0;
   }
 
   .nav-label {
     display: none;
+  }
+
+  .app-body.nav-collapsed nav#nav {
+    flex-basis: 0;
+    border-right: 0;
+    padding: 0;
   }
 }

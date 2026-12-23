@@ -13,6 +13,25 @@ const statusEl = document.getElementById('status');
 const navEl = document.getElementById('nav');
 const mainEl = document.getElementById('main');
 
+// --- Collapsible left nav --------------------------------------------------
+// Persisted across reloads; the toggle lives in the header.
+(function initNavToggle() {
+  const body = document.querySelector('.app-body');
+  const toggle = document.getElementById('nav-toggle');
+  if (!body || !toggle) return;
+  const apply = (collapsed) => {
+    body.classList.toggle('nav-collapsed', collapsed);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.title = collapsed ? 'Show game list' : 'Hide game list';
+  };
+  apply(localStorage.getItem('nav-collapsed') === '1');
+  toggle.addEventListener('click', () => {
+    const collapsed = !body.classList.contains('nav-collapsed');
+    localStorage.setItem('nav-collapsed', collapsed ? '1' : '0');
+    apply(collapsed);
+  });
+})();
+
 function setStatus(text, isError) {
   statusEl.textContent = text || '';
   statusEl.classList.toggle('error', !!isError);
