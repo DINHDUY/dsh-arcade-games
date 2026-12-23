@@ -138,6 +138,16 @@ nav#nav {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+/* Some bundles ignore the size prop (e.g. ant-farm renders width/height
+   100%); CSS wins over SVG presentation attributes, so every nav icon
+   ends up the same size regardless of what the bundle draws. */
+.nav-item svg,
+.nav-item img {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
 .nav-label {
   overflow: hidden;
   text-overflow: ellipsis;
