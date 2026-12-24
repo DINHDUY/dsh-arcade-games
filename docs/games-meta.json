@@ -1,0 +1,826 @@
+{
+ "generated": "2026-12-24",
+ "carouselMs": 4000,
+ "credits": "DTRAN 2026 | DeepSeek Harness | Qwen4-35B-A3B - Basalt - RTX 5080",
+ "games": [
+  {
+   "id": "2048",
+   "title": "2048",
+   "year": "2014",
+   "producer": "Gabriele Cirulli (Italian web developer)",
+   "story": "Slide numbered tiles to merge matching values on a 4×4 grid — every pair fuses into the next power of two. One smooth swipe away from 2048... and one more after that.",
+   "controls": "← ↑ → ↓ or W A S D · slide tiles · R new game",
+   "poster": "assets/games/2048.jpg"
+  },
+  {
+   "id": "aim-trainer",
+   "title": "Aim Trainer",
+   "year": "2008",
+   "producer": "The FPS training era (Aimware & friends)",
+   "story": "Targets pop up at random and never wait. Track, flick, and click them down before the clock runs out and your ego runs with them.",
+   "controls": "Mouse aim · click targets · R restart",
+   "poster": "assets/games/aim-trainer.jpg"
+  },
+  {
+   "id": "air-hockey",
+   "title": "Air Hockey",
+   "year": "1982",
+   "producer": "Budgeco / Brunswick",
+   "story": "Slap the puck across the table and smash it past the foam striker. Two players, one table, zero mercy. You are the blue mallet.",
+   "controls": "Mouse moves the mallet · first to win · R restart",
+   "poster": "assets/games/air-hockey.jpg"
+  },
+  {
+   "id": "ant-farm",
+   "title": "Ant Farm",
+   "year": "2019",
+   "producer": "Lakshman Sagar (Ant Farm: Indie sim)",
+   "story": "Beneath your feet an empire hums. Drop crumbs, guide the workers through winding tunnels, guard the queen from beetles, and grow the colony before time expires.",
+   "controls": "Mouse drops food · Space/Enter · R restart",
+   "poster": "assets/games/ant-farm.jpg"
+  },
+  {
+   "id": "aquarium",
+   "title": "Aquarium",
+   "year": "2012",
+   "producer": "The idle-tank web generation",
+   "story": "A living tank behind glass: feed pellets, spend coins on new fish, and watch a slow underwater economy breathe without you.",
+   "controls": "Mouse feeds & buys · 1/2/3 tool buttons · Space · R restart",
+   "poster": "assets/games/aquarium.jpg"
+  },
+  {
+   "id": "archer",
+   "title": "Archer",
+   "year": "Antique (odds & ends)",
+   "producer": "Ancient craft, digital bow",
+   "story": "Hold to draw, release to loose. Lead your arrows against wind and distance; every hit tightens the tension.",
+   "controls": "Mouse aims & shoots · Space/Enter · R restart",
+   "poster": "assets/games/archer.jpg"
+  },
+  {
+   "id": "asteroids",
+   "title": "Asteroids",
+   "year": "1979",
+   "producer": "Atari",
+   "story": "A lone vector ship adrift in a rock field. Thrust, spin, and fire — shatter the boulders, dodge the saucers, and let the vacuum decide.",
+   "controls": "← → rotate · ↑ thrust · Space fire · R restart",
+   "poster": "assets/games/asteroids.jpg"
+  },
+  {
+   "id": "balloon-pop",
+   "title": "Balloon Pop",
+   "year": "Carnival classic",
+   "producer": "The midway favorite",
+   "story": "Rising balloons crowd the sky like cheap prizes at a fair. Pop every one before it drifts off with your last chance at glory.",
+   "controls": "Mouse/Space pop · Enter start · R restart",
+   "poster": "assets/games/balloon-pop.jpg"
+  },
+  {
+   "id": "basketball",
+   "title": "Basketball",
+   "year": "1970s arcade hoops",
+   "producer": "The corner-machine classic",
+   "story": "Time your shot, bend the arc, and drain hoops against the clock. Nothing but net — or nothing at all.",
+   "controls": "Mouse/Space shoot · R restart",
+   "poster": "assets/games/basketball.jpg"
+  },
+  {
+   "id": "battle-city",
+   "title": "Battle City",
+   "year": "1985",
+   "producer": "Namco",
+   "story": "Four tanks hold one small city against waves of steel. Dig bricks, dodge shells, and keep the eagle flying — the NES standard of its year.",
+   "controls": "← → ↑ ↓ move · Space fire · R restart",
+   "poster": "assets/games/battle-city.jpg"
+  },
+  {
+   "id": "billiards",
+   "title": "Billiards (8-ball)",
+   "year": "1700s",
+   "producer": "Street tables of Europe",
+   "story": "Chalk down the cue, steady the bridge, and call your shot. Pocket your stripes or your solids before the table calls yours.",
+   "controls": "Mouse aims & strikes · R restart",
+   "poster": "assets/games/billiards.jpg"
+  },
+  {
+   "id": "blackjack",
+   "title": "Blackjack",
+   "year": "1760s",
+   "producer": "French casinos — \"vingt-et-un\"",
+   "story": "Twenty-one, or bust. Hit, stand, double, split — the dealer waits for no one, and the shoe is always hungrier than you.",
+   "controls": "H hit · S stand · D double · Enter/Space deal · R new shoe",
+   "poster": "assets/games/blackjack.jpg"
+  },
+  {
+   "id": "blackjack-swap",
+   "title": "Blackjack Swap",
+   "year": "1760s lineage",
+   "producer": "A twist on vingt-et-un",
+   "story": "The classic twenty-one duel with a swap in the deck: trade cards when the house hand looks lethal and play the hand you were dealt.",
+   "controls": "S hit · H stand · K swap/hold · R new shoe",
+   "poster": "assets/games/blackjack-swap.jpg"
+  },
+  {
+   "id": "bowling",
+   "title": "Bowling",
+   "year": "1895",
+   "producer": "The alley era (AMF codified)",
+   "story": "Ten pins, twelve frames, one clean line. Roll, hook, and hunt the pocket for the perfect triple.",
+   "controls": "← → aim · ↑ power/curve · Space roll · Enter next frame",
+   "poster": "assets/games/bowling.jpg"
+  },
+  {
+   "id": "brick-breaker",
+   "title": "Brick Breaker (Breakout)",
+   "year": "1976",
+   "producer": "Atari",
+   "story": "One paddle, one ball, and a wall of rainbow bricks waiting to be chipped away. It was the game that taught the world about angles.",
+   "controls": "← → or A D move paddle · Space launch · R restart",
+   "poster": "assets/games/brick-breaker.jpg"
+  },
+  {
+   "id": "bubble-shooter",
+   "title": "Bubble Shooter",
+   "year": "2003",
+   "producer": "PopCap (Zuma-style wave)",
+   "story": "Aim, bank, and cluster colored bubbles until three of a kind burst. Clear the board before the ceiling of foam reaches you.",
+   "controls": "Mouse aims & fires · R restart",
+   "poster": "assets/games/bubble-shooter.jpg"
+  },
+  {
+   "id": "centipede",
+   "title": "Centipede",
+   "year": "1982",
+   "producer": "Atari (Ed Logg, David Winter)",
+   "story": "A glowing centipede burrows through a mushroom field while spiders and fleas hunt your ship. Shoot the tail — it only splits into two more.",
+   "controls": "← → ↑ ↓ or WASD move · Space fire · Enter start",
+   "poster": "assets/games/centipede.jpg"
+  },
+  {
+   "id": "checkers",
+   "title": "Checkers",
+   "year": "Antiquity",
+   "producer": "Roman & Middle-Eastern boards",
+   "story": "Men march diagonally, kings ride the whole board. Capture all opposing pieces or trap them into harmless silence.",
+   "controls": "Arrows/Tab select · Enter/Space move · double-jump captures · R restart",
+   "poster": "assets/games/checkers.jpg"
+  },
+  {
+   "id": "chess-lite",
+   "title": "Chess (Lite)",
+   "year": "~1500",
+   "producer": "Modern play — from the chaturanga of Gupta India",
+   "story": "Sixty-four squares of inevitability. Develop, castle, and mate the enemy king before he mates every excuse you have.",
+   "controls": "Arrows/Tab select · Enter/Space move · R restart · drag also works",
+   "poster": "assets/games/chess-lite.jpg"
+  },
+  {
+   "id": "collapse",
+   "title": "Collapse (SameGame)",
+   "year": "1985",
+   "producer": "Dirk Riggers",
+   "story": "Click groups of two or more matching blocks and watch the board crumple inward. Empty it completely for glory.",
+   "controls": "Arrows move cursor · Space/Enter clear group · R restart",
+   "poster": "assets/games/collapse.jpg"
+  },
+  {
+   "id": "color-test",
+   "title": "Color Test",
+   "year": "The web era",
+   "producer": "An eyes-on exam",
+   "story": "Thirty rounds of nearly-identical swatches under a five-second timer. The hue shift gets subtler; your confidence should not.",
+   "controls": "Mouse picks swatch · 1-4 quick keys · R restart",
+   "poster": "assets/games/color-test.jpg"
+  },
+  {
+   "id": "connect-four",
+   "title": "Connect Four",
+   "year": "1974",
+   "producer": "Milton Bradley",
+   "story": "Drop red or yellow discs into a vertical grid and be the first to line up four in a row — horizontal, vertical, or diagonal.",
+   "controls": "← → choose column · Space/Enter/↓ drop · R restart",
+   "poster": "assets/games/connect-four.jpg"
+  },
+  {
+   "id": "cookie-clicker",
+   "title": "Cookie Clicker",
+   "year": "2013",
+   "producer": "Ortell (Julien Thienpont)",
+   "story": "One giant cookie. One click. Then cursors, grandmas, factories, and portals — an idle empire baked to one million crumbs.",
+   "controls": "Mouse/Space click · 1/2/3 buy buildings · R restart",
+   "poster": "assets/games/cookie-clicker.jpg"
+  },
+  {
+   "id": "cribbage",
+   "title": "Cribbage",
+   "year": "1630s",
+   "producer": "England, attributed to John Suckling",
+   "story": "Pairs, fifteens, and runs scored on a wooden board of pegs. Cut to the starter, play pegging, and hoard points in the crib.",
+   "controls": "G peg counts · card buttons play · R new deal",
+   "poster": "assets/games/cribbage.jpg"
+  },
+  {
+   "id": "dartboard",
+   "title": "Dartboard",
+   "year": "1877",
+   "producer": "Ned Nott & Bob Anderson formalize the 501",
+   "story": "Treble twenty-two or nothing. Throw three darts per visit and finish the board exactly — busts are forever.",
+   "controls": "Mouse aims & throws · Enter next · R restart",
+   "poster": "assets/games/dartboard.jpg"
+  },
+  {
+   "id": "dig-dug",
+   "title": "Dig Dug",
+   "year": "1982",
+   "producer": "Namco",
+   "story": "Tunnel through the earth with your Pooka-shovel, pump Pookas and Fygars until they burst, and bury every last monster.",
+   "controls": "Arrows dig & move · Space pump · Enter start",
+   "poster": "assets/games/dig-dug.jpg"
+  },
+  {
+   "id": "dodge",
+   "title": "Dodge",
+   "year": "The bullet-hell web wave",
+   "producer": "A glowing orb versus the rain",
+   "story": "Steer a glowing circle through a storm of falling obstacles. Shield power-ups appear; speed only ever rises.",
+   "controls": "WASD or arrows · mouse steering · survive",
+   "poster": "assets/games/dodge.jpg"
+  },
+  {
+   "id": "donkey-kong",
+   "title": "Donkey Kong",
+   "year": "1981",
+   "producer": "Nintendo (Shigeru Miyamoto)",
+   "story": "Climb girders past rolling barrels to rescue the damsel — a carpenter named Jumpman starts somewhere around rivet number one.",
+   "controls": "← → ↑ ↓ or WASD climb · Space jump · Enter start",
+   "poster": "assets/games/donkey-kong.jpg"
+  },
+  {
+   "id": "dots-and-boxes",
+   "title": "Dots & Boxes",
+   "year": "1890s pencils",
+   "producer": "The classroom paper game",
+   "story": "Take turns drawing lines between dots; close the fourth side of a box and claim it. Most boxes when the grid runs dry wins.",
+   "controls": "Arrows move · Space draw line · R restart · click also works",
+   "poster": "assets/games/dots-and-boxes.jpg"
+  },
+  {
+   "id": "egg-catcher",
+   "title": "Egg Catcher",
+   "year": "The handheld era",
+   "producer": "A mother's reflex test",
+   "story": "Side to side beneath falling eggs, catching them in a woven basket. Drop three and the breakfast is over.",
+   "controls": "← → or A D move · Space/Enter start · R restart",
+   "poster": "assets/games/egg-catcher.jpg"
+  },
+  {
+   "id": "endless-runner",
+   "title": "Endless Runner",
+   "year": "2000s mobile",
+   "producer": "From Dashed to Canabalt",
+   "story": "The road never ends and neither does your sprint. Jump the gaps, duck the blockers, and outrun your own reflexes.",
+   "controls": "Mouse/Space or ↑ jump · R restart",
+   "poster": "assets/games/endless-runner.jpg"
+  },
+  {
+   "id": "farkle",
+   "title": "Farkle",
+   "year": "1940s frontier bars",
+   "producer": "The dice game of Hoot & Bood",
+   "story": "Roll six dice, bank every 1, 5, and three-of-a-kind you find — but roll nothing on the last toss and it all burns.",
+   "controls": "Space roll · B bank · 1-6 toggle dice · R restart",
+   "poster": "assets/games/farkle.jpg"
+  },
+  {
+   "id": "ffvii",
+   "title": "Final Fantasy VII Campaign",
+   "year": "1997",
+   "producer": "Square (Square Enix)",
+   "story": "A midgar-born reconstruction of the legend: Mako eyes, ATB combat, materia linking, limit breaks — the story of an ex-SOLDIER and a dying planet, told in original prose with a game-master console.",
+   "controls": "Enter to proceed · fight via panel buttons · mouse menus",
+   "poster": "assets/games/ffvii.jpg"
+  },
+  {
+   "id": "fishing",
+   "title": "Fishing",
+   "year": "The shore-line classic",
+   "producer": "Every dock, everywhere",
+   "story": "Hold the line, drop the hook, and the river decides. Intercept passing fish, reel before they escape, and fill the creel.",
+   "controls": "Mouse hold/click · Space drops hook · R restart",
+   "poster": "assets/games/fishing.jpg"
+  },
+  {
+   "id": "flappy-bird",
+   "title": "Flappy Bird",
+   "year": "2013",
+   "producer": "Dong Nguyen (.Gecks)",
+   "story": "One bird. One tap. An endless gauntlet of green pipes that ended two thousand phone screens a day.",
+   "controls": "Mouse/Space/↑ flap · R restart",
+   "poster": "assets/games/flappy-bird.jpg"
+  },
+  {
+   "id": "flow-free",
+   "title": "Flow Free",
+   "year": "2008/2012",
+   "producer": "Capstone (Flash) · Big Duck Games (mobile)",
+   "story": "Drag pipes between matching color dots until every cell of the board is connected and calm. Simple premise, fiendish grids.",
+   "controls": "Mouse/Touch drag pipes · Enter hint · N next · R restart",
+   "poster": "assets/games/flow-free.jpg"
+  },
+  {
+   "id": "freecell",
+   "title": "FreeCell",
+   "year": "1978",
+   "producer": "Paul Alfons & Bill Taylor (Microsoft)",
+   "story": "All cards are dealt, all cells are open — every deal is winnable with perfect play. Windows taught a generation to think in moves.",
+   "controls": "Mouse moves cards · R deal · Esc menu",
+   "poster": "assets/games/freecell.jpg"
+  },
+  {
+   "id": "frogger",
+   "title": "Frogger",
+   "year": "1981",
+   "producer": "Konami",
+   "story": "One determined amphibian, six lanes of traffic, and a river full of logs. Reach your home. All five of them. On a timer.",
+   "controls": "Arrows or WASD hop · Enter start · R restart",
+   "poster": "assets/games/frogger.jpg"
+  },
+  {
+   "id": "fruit-slicer",
+   "title": "Fruit Slicer",
+   "year": "2010",
+   "producer": "Halfbrick (Fruit Ninja-like)",
+   "story": "Fruit sails up in arcs of juice; your blade never misses. Swipe, chain combos, and pray nothing brown explodes.",
+   "controls": "Mouse/Touch swipe slice · Space/Enter start · R restart",
+   "poster": "assets/games/fruit-slicer.jpg"
+  },
+  {
+   "id": "gomoku",
+   "title": "Gomoku (Five in a Row)",
+   "year": "Ancient",
+   "producer": "East Asia — renamed Renju in competition",
+   "story": "Five stones in a row ends the argument. Nothing else on the board matters, and everyone knows it when you have three.",
+   "controls": "Arrows move · Space/Enter place · R restart",
+   "poster": "assets/games/gomoku.jpg"
+  },
+  {
+   "id": "hangman",
+   "title": "Hangman",
+   "year": "World War eras",
+   "producer": "The gallows alphabet game",
+   "story": "Guess the word letter by letter before the little man is drawn. Six wrong guesses and the rope does the rest.",
+   "controls": "A-Z keys (on-screen) · Enter/Space guess · R restart",
+   "poster": "assets/games/hangman.jpg"
+  },
+  {
+   "id": "hearts",
+   "title": "Hearts",
+   "year": "1880s American parlors",
+   "producer": "Whist's anxious descendant",
+   "story": "Avoid every heart and the queen of spades — or give them away so artfully that the others drown in them instead.",
+   "controls": "← →/A D choose card · Enter/Space play · R new deal",
+   "poster": "assets/games/hearts.jpg"
+  },
+  {
+   "id": "hi-lo",
+   "title": "Hi Lo",
+   "year": "Card-shark parlors",
+   "producer": "The streak game of casinos and buses",
+   "story": "Will the next card run higher or lower? Keep the streak alive, ride the deck, and beat your own best run.",
+   "controls": "↑/H higher · ↓/L lower · R restart",
+   "poster": "assets/games/hi-lo.jpg"
+  },
+  {
+   "id": "lemonade",
+   "title": "Lemonade Stand",
+   "year": "1973",
+   "producer": "Mainframe classrooms (MECC popularized)",
+   "story": "Pick a price, watch the weather, buy your lemons and sugar — and run a corner-store business for thirty days straight. Reach $200 or go bankrupt trying.",
+   "controls": "← → adjust · Enter/Space confirm day · R restart",
+   "poster": "assets/games/lemonade.jpg"
+  },
+  {
+   "id": "life-game",
+   "title": "Conway's Game of Life",
+   "year": "1970",
+   "producer": "John Conway (Cambridge)",
+   "story": "A zero-player universe of cells: four neighbors mean life, fewer die, overcrowding kills. From four dots, entire civilizations blink into being.",
+   "controls": "Space/Enter step · N randomize · C clear · R restart",
+   "poster": "assets/games/life-game.jpg"
+  },
+  {
+   "id": "lights-out",
+   "title": "Lights Out",
+   "year": "1995",
+   "producer": "Tigerelectronics (Halo puzzle lineage)",
+   "story": "Every switch flips its neighbors. Turn the whole board dark with the fewest, coldest pushes of logic you can manage.",
+   "controls": "Arrows move · Space toggle · R restart",
+   "poster": "assets/games/lights-out.jpg"
+  },
+  {
+   "id": "ludo",
+   "title": "Ludo",
+   "year": "16th-century India",
+   "producer": "From Pacuraki to Parcheesi",
+   "story": "Four colors race tokens around the board on rolled dice; capture rivals to send them home. All four home first wins.",
+   "controls": "Mouse/Space roll & move · R restart",
+   "poster": "assets/games/ludo.jpg"
+  },
+  {
+   "id": "lunar-lander",
+   "title": "Lunar Lander",
+   "year": "1979",
+   "producer": "Atari",
+   "story": "Feather the thrusters over a merciless, pixel-gravity moon. Soft touchdowns score; anything else becomes crater art.",
+   "controls": "← → rotate · Space thrust · R restart",
+   "poster": "assets/games/lunar-lander.jpg"
+  },
+  {
+   "id": "mastermind",
+   "title": "Mastermind",
+   "year": "1970",
+   "producer": "Mordechai Meirowitz (Israeli postal office)",
+   "story": "A hidden code of four colors guards the peg board. Guess, get echoes of right-color-wrong-place, and break it in ten goes.",
+   "controls": "Mouse/1-6 colors · ← → move · Enter guess · R restart",
+   "poster": "assets/games/mastermind.jpg"
+  },
+  {
+   "id": "match-3",
+   "title": "Match 3",
+   "year": "2001",
+   "producer": "Bejeweled (PopCap later spread it)",
+   "story": "Swap neighboring gems to line up three or more. Cascades chain, specials ignite, and the board never stops glittering.",
+   "controls": "Mouse swap · arrows+Space also work · R restart",
+   "poster": "assets/games/match-3.jpg"
+  },
+  {
+   "id": "maze",
+   "title": "Maze",
+   "year": "The labyrinth archetype",
+   "producer": "From Knossos to every browser ever",
+   "story": "Walls everywhere and one exit hiding somewhere beyond them. Pick a direction and regret it immediately.",
+   "controls": "Arrows or WASD move · N new maze · R restart",
+   "poster": "assets/games/maze.jpg"
+  },
+  {
+   "id": "memory",
+   "title": "Memory (Concentration)",
+   "year": "1959",
+   "producer": "Raphaël Gaitan (Milton Bradley)",
+   "story": "Flip two cards at a time; match every pair before the deck reveals itself. Children have mastered this. Adults need help.",
+   "controls": "Mouse flips cards · R restart",
+   "poster": "assets/games/memory.jpg"
+  },
+  {
+   "id": "minesweeper",
+   "title": "Minesweeper",
+   "year": "1990",
+   "producer": "Microsoft (Robert Donner & Curt Johnson)",
+   "story": "A grid of numbers guards a field of mines. Left-click squares, right-click suspicions, and never trust the last chord.",
+   "controls": "Mouse click reveal · flag toggles · R new board",
+   "poster": "assets/games/minesweeper.jpg"
+  },
+  {
+   "id": "missile-command",
+   "title": "Missile Command",
+   "year": "1980",
+   "producer": "Atari",
+   "story": "Six cities, three batteries, and incoming ICBMs. Tap to intercept, burn the silos early, and save what remains of Los Angeles.",
+   "controls": "Mouse taps fire interceptors · R restart",
+   "poster": "assets/games/missile-command.jpg"
+  },
+  {
+   "id": "nim",
+   "title": "Nim",
+   "year": "1901",
+   "producer": "Charles Bouton (game theory)",
+   "story": "Rows of tokens, take one to a row, and the last taker loses — or wins, depending how you count. The mathematicians knew the trick.",
+   "controls": "Mouse/Space take · arrows choose row · R restart",
+   "poster": "assets/games/nim.jpg"
+  },
+  {
+   "id": "nonogram",
+   "title": "Nonogram",
+   "year": "1987",
+   "producer": "Non Ishidro (Picross popularized it)",
+   "story": "Paint pixels from number hints on every edge until a hidden picture surfaces from the grid. Logic is the brush.",
+   "controls": "Click paint · Enter/Space · F fill · M mark · R restart",
+   "poster": "assets/games/nonogram.jpg"
+  },
+  {
+   "id": "pacman",
+   "title": "Pac-Man",
+   "year": "1980",
+   "producer": "Namco (Toru Iwatani)",
+   "story": "A yellow appetite in a neon maze, four ghosts with grudges, and power pellets that flip the hunt. Eat everything. Especially the dots.",
+   "controls": "Arrows or WASD move · mouse taps also guide",
+   "poster": "assets/games/pacman.jpg"
+  },
+  {
+   "id": "paper-toss",
+   "title": "Paper Toss",
+   "year": "2009",
+   "producer": "Rovio-style mobile office arcade",
+   "story": "Crumpled paper, a distant bin, and one office fan with a personal vendetta. Read the breeze and sink ten from your desk.",
+   "controls": "Mouse drag & toss · R restart",
+   "poster": "assets/games/paper-toss.jpg"
+  },
+  {
+   "id": "peg-solitaire",
+   "title": "Peg Solitaire",
+   "year": "1600s France",
+   "producer": "Peguité — the English brain-break",
+   "story": "Jump pegs over pegs one at a time until a single survivor stands alone. The leftover king of a thousand gone.",
+   "controls": "Click select & jump · Z undo · R restart",
+   "poster": "assets/games/peg-solitaire.jpg"
+  },
+  {
+   "id": "penalty-shootout",
+   "title": "Penalty Shootout",
+   "year": "1976",
+   "producer": "FIFA — the World Cup trauma",
+   "story": "Twelve yards of silence, then the kick. Pick a corner, mind the keeper, and convert before sudden death converts you.",
+   "controls": "Mouse aim · Space shoot · R restart",
+   "poster": "assets/games/penalty-shootout.jpg"
+  },
+  {
+   "id": "pipe-mania",
+   "title": "Pipe Mania",
+   "year": "1989",
+   "producer": "Beam Software (Asylum-like Amiga era)",
+   "story": "Pipes scroll toward you; rotate them before the pipe mania machine pours. When the flow arrives, your network had better be ready.",
+   "controls": "Arrows/Z rotate · R restart · Space start",
+   "poster": "assets/games/pipe-mania.jpg"
+  },
+  {
+   "id": "poker-draw",
+   "title": "Five-Card Draw Poker",
+   "year": "1829 onward",
+   "producer": "American riverboats & frontier joints",
+   "story": "Bet, draw, and bluff in the oldest money game on Earth. Two pair beats nothing if you fold at the right moment.",
+   "controls": "1-5 toggle held cards · Space/Enter deal & draw · R new hand",
+   "poster": "assets/games/poker-draw.jpg"
+  },
+  {
+   "id": "pong",
+   "title": "Pong",
+   "year": "1972",
+   "producer": "Atari",
+   "story": "Two paddles, one square ball, and the birth certificate of video games. Every angle you see was here first.",
+   "controls": "W/S or ↑/↓ move paddle · Space serve · first to 11",
+   "poster": "assets/games/pong.jpg"
+  },
+  {
+   "id": "reaction",
+   "title": "Reaction Time",
+   "year": "Lab benches everywhere",
+   "producer": "The blink of an eye, measured",
+   "story": "Wait for green, then strike. Five measured rounds of pure reflex — your best time is a number that never lies.",
+   "controls": "Mouse/Space on green · R restart",
+   "poster": "assets/games/reaction.jpg"
+  },
+  {
+   "id": "reversi",
+   "title": "Reversi (Othello)",
+   "year": "1883 / 1970s",
+   "producer": "Japan hand-market boom · Othello trademark",
+   "story": "Sandwich enemy discs between your own and they flip to your color. The board flips sides more often than you think.",
+   "controls": "Mouse/Enter place disc · R restart",
+   "poster": "assets/games/reversi.jpg"
+  },
+  {
+   "id": "rps",
+   "title": "Rock Paper Scissors",
+   "year": "Edo-period Japan",
+   "producer": "San-trans, a hand game of chance",
+   "story": "The oldest duel ever standardized: rock smashes scissors, scissors cuts paper, paper wraps rock. Read the human.",
+   "controls": "1 rock · 2 paper · 3 scissors · R restart",
+   "poster": "assets/games/rps.jpg"
+  },
+  {
+   "id": "shooting-gallery",
+   "title": "Shooting Gallery",
+   "year": "1890s fairgrounds",
+   "producer": "The fairground staple",
+   "story": "Steel targets spin on fairground rails at carnival speed. Steady the sights and pop every duck before the round ends.",
+   "controls": "Mouse aim & fire · R restart",
+   "poster": "assets/games/shooting-gallery.jpg"
+  },
+  {
+   "id": "simon",
+   "title": "Simon",
+   "year": "1978",
+   "producer": "Hasbro (Ralph H. Baer era)",
+   "story": "Four lights, four tones, one ascending melody of nonsense. Repeat the sequence — Simon always says it again.",
+   "controls": "Mouse/1-4 or arrows repeat · Space/Enter start · R restart",
+   "poster": "assets/games/simon.jpg"
+  },
+  {
+   "id": "sliding-puzzle",
+   "title": "Sliding Puzzle (15)",
+   "year": "1878",
+   "producer": "Noyes Chapman / Sam Loyd mania",
+   "story": "Fifteen numbered tiles, one empty square, and a picture of a man who supposedly paid $10,000 for a wrong answer.",
+   "controls": "Arrows slide · 1-3 pick puzzle · N next · R shuffle",
+   "poster": "assets/games/sliding-puzzle.jpg"
+  },
+  {
+   "id": "snake",
+   "title": "Snake",
+   "year": "1976",
+   "producer": "Greedy / Blockade arcade lineage",
+   "story": "A wire of hunger that grows with every apple it eats. The walls and your own tail are the only things faster than you.",
+   "controls": "Arrows or WASD steer · Space/Enter start · R restart",
+   "poster": "assets/games/snake.jpg"
+  },
+  {
+   "id": "snakes-ladders",
+   "title": "Snakes & Ladders",
+   "year": "Ancient India",
+   "producer": "Moksha Patam — fate as board game",
+   "story": "Climb ladders of luck, fall down the throats of snakes. The dice decide the destiny; the board only illustrates it.",
+   "controls": "Space/Enter roll · R restart",
+   "poster": "assets/games/snakes-ladders.jpg"
+  },
+  {
+   "id": "sokoban",
+   "title": "Sokoban",
+   "year": "1981",
+   "producer": "Thinking Rabbit (Hiroyuki Imabayashi)",
+   "story": "Push boxes onto marked tiles — one at a time, never pull, and never corner yourself. A warehouse full of quiet despair.",
+   "controls": "Arrows or WASD push · Z undo · R restart",
+   "poster": "assets/games/sokoban.jpg"
+  },
+  {
+   "id": "solitaire",
+   "title": "Solitaire (Klondike)",
+   "year": "1890s France",
+   "producer": "Patience — the lonely classic",
+   "story": "Thirteen piles, four foundations, and the entire Windows XP generation's after-hours ritual. One deal at a time, always.",
+   "controls": "Mouse moves cards · R deal · Esc menu",
+   "poster": "assets/games/solitaire.jpg"
+  },
+  {
+   "id": "space-invaders",
+   "title": "Space Invaders",
+   "year": "1978",
+   "producer": "Taito (Tomohiro Nishikado)",
+   "story": "A descending wall of aliens marches to its own pulsing beat while your cannon slides beneath three shields. The mystery ship is worth everything.",
+   "controls": "Mouse/← → move · click/Space fire · R restart",
+   "poster": "assets/games/space-invaders.jpg"
+  },
+  {
+   "id": "space-war",
+   "title": "Space War",
+   "year": "1962",
+   "producer": "Steve Dompier & Gary Thompson (PDP-1, MIT)",
+   "story": "The first video game ever made — two ships on a cathode ray tube lobbing vector missiles across the vacuum of nothing.",
+   "controls": "← → ↑ or WASD fly & aim · Space fire · Enter start",
+   "poster": "assets/games/space-war.jpg"
+  },
+  {
+   "id": "spider",
+   "title": "Spider Solitaire",
+   "year": "1949 onward",
+   "producer": "Western parlors (Gaiman's version)",
+   "story": "Build eight same-suit runs from king down to ace in the tableau. A spider's web of cards; only one thread can hold.",
+   "controls": "Mouse moves cards · R deal · Esc menu",
+   "poster": "assets/games/spider.jpg"
+  },
+  {
+   "id": "sudoku",
+   "title": "Sudoku",
+   "year": "1792 / 1984",
+   "producer": "Euler's squares · Nikoli names it",
+   "story": "Nine columns, nine rows, nine boxes — fill 1-9 in every band without repeating a digit. The world's favorite pencil discipline.",
+   "controls": "Click/1-9 type · arrows move · N new · R reset",
+   "poster": "assets/games/sudoku.jpg"
+  },
+  {
+   "id": "tamagotchi",
+   "title": "Tamagotchi",
+   "year": "1996",
+   "producer": "Bandai",
+   "story": "A pocket creature of beeps and pixels that eats, sleeps, sickens, and evolves around the clock. Feed it or find out.",
+   "controls": "F feed · P play · C clean · S sleep · R restart",
+   "poster": "assets/games/tamagotchi.jpg"
+  },
+  {
+   "id": "tetris",
+   "title": "Tetris",
+   "year": "1984",
+   "producer": "Alexey Pajitnov (Soviet Academy of Science)",
+   "story": "Seven tetrominoes falling from the ceiling of a Soviet laboratory. Clear lines, survive speed, and let the theme song play forever.",
+   "controls": "← → move · ↑ rotate (X/Z) · ↓ drop · Space hard drop · R restart",
+   "poster": "assets/games/tetris.jpg"
+  },
+  {
+   "id": "tic-tac-toe",
+   "title": "Tic-Tac-Toe",
+   "year": "Ancient Rome",
+   "producer": "TripleTriad — scratched in stone",
+   "story": "Three in a row and the game is decided — a duel so old that Rome itself scratched it into stepping stones.",
+   "controls": "Mouse/Enter place mark · R restart",
+   "poster": "assets/games/tic-tac-toe.jpg"
+  },
+  {
+   "id": "tower-defense",
+   "title": "Tower Defense",
+   "year": "2000s",
+   "producer": "Warcraft III custom maps → genre",
+   "story": "Enemies crawl your winding path; you build the towers. Three types, ten waves, and one road that never bends your way.",
+   "controls": "1/2/3 select tower · Esc cancel · R restart",
+   "poster": "assets/games/tower-defense.jpg"
+  },
+  {
+   "id": "tower-of-hanoi",
+   "title": "Tower of Hanoi",
+   "year": "1883",
+   "producer": "Édouard Lucas",
+   "story": "Three pegs and sixty-four golden disks: move the tower without ever stacking a bigger disk on a smaller one. The monks are still working on it.",
+   "controls": "Arrows select & move · Enter/Space confirm · R restart",
+   "poster": "assets/games/tower-of-hanoi.jpg"
+  },
+  {
+   "id": "typing-race",
+   "title": "Typing Race",
+   "year": "1910s typewriter contests",
+   "producer": "The office speed trials",
+   "story": "Sixty seconds of words sprinting past your cursor. Accuracy feeds the multiplier; the WPM target is always one level higher.",
+   "controls": "Type the words · Enter next level",
+   "poster": "assets/games/typing-race.jpg"
+  },
+  {
+   "id": "unblock-me",
+   "title": "Unblock Me",
+   "year": "2010",
+   "producer": "Kiragames",
+   "story": "A red block, a wooden cage, and sliding neighbors in the way. Push every obstacle aside and drive your car to freedom.",
+   "controls": "Mouse/Touch drag · arrows move selection · Z undo · R new",
+   "poster": "assets/games/unblock-me.jpg"
+  },
+  {
+   "id": "video-poker",
+   "title": "Video Poker (Jacks or Better)",
+   "year": "1970s",
+   "producer": "The slot-adjacent casino staple",
+   "story": "Five cards, one hold, and a paytable glowing on glass. A pair of jacks or better is the ticket; royal flushes are legends.",
+   "controls": "1-5 hold cards · Space/Enter deal · R new hand",
+   "poster": "assets/games/video-poker.jpg"
+  },
+  {
+   "id": "war",
+   "title": "War",
+   "year": "1900s parlors",
+   "producer": "The simplest card duel",
+   "story": "Flip cards against the machine; high card takes both. Wars erupt, piles tremble, and someone always wins the whole deck.",
+   "controls": "Auto-plays — Space/Enter speed up · R restart",
+   "poster": "assets/games/war.jpg"
+  },
+  {
+   "id": "whack-a-mole",
+   "title": "Whack-a-Mole",
+   "year": "1976",
+   "producer": "Fueki Corp (Japan)",
+   "story": "Metal moles pop from their holes with carnival timing; your mallet is slower than the world. Bonk everything.",
+   "controls": "Mouse/Space whack · R restart",
+   "poster": "assets/games/whack-a-mole.jpg"
+  },
+  {
+   "id": "word-scramble",
+   "title": "Word Scramble",
+   "year": "Parlor-era puzzles",
+   "producer": "Anagrams in disguise",
+   "story": "Letters arrive scrambled; meaning leaves scrambled too. Unravel each anagram before the hint meter gives up on you.",
+   "controls": "Type/letters solve · Enter submit",
+   "poster": "assets/games/word-scramble.jpg"
+  },
+  {
+   "id": "word-search",
+   "title": "Word Search",
+   "year": "1968",
+   "producer": "Dell Magazines (Gerald Phillips)",
+   "story": "A grid of letters hides a vocabulary test in plain sight. Trace every hidden word diagonally if you must.",
+   "controls": "Mouse drag-select · R new grid",
+   "poster": "assets/games/word-search.jpg"
+  },
+  {
+   "id": "wordle",
+   "title": "Wordle",
+   "year": "2021",
+   "producer": "Josh Wardle",
+   "story": "Guess a five-letter word in six tries. Green means yes, yellow means near, and the internet lost three months of sleep.",
+   "controls": "Type letters · Enter guess · Backspace delete",
+   "poster": "assets/games/wordle.jpg"
+  },
+  {
+   "id": "yahtzee",
+   "title": "Yahtzee",
+   "year": "1956",
+   "producer": "Ed Cranos & Richard Fisher (Milton Bradley)",
+   "story": "Five dice, thirteen categories, and one glorious target: all five of a kind. Bank it, keep it, or ruin it on the upper bonus.",
+   "controls": "Space/Enter roll · 1-6 keep dice · R restart",
+   "poster": "assets/games/yahtzee.jpg"
+  }
+ ]
+}

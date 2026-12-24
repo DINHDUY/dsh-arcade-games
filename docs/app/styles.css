@@ -233,3 +233,267 @@ main#main {
     padding: 0;
   }
 }
+/* ---------------------------------------------------------------------------
+   Main cover — movie-carousel landing page over the whole app shell.
+   --------------------------------------------------------------------------- */
+
+.cover {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  flex-direction: column;
+  background: #06070c;
+  color: #f2f3f7;
+}
+
+body.cover-on .cover {
+  display: flex;
+}
+
+.cover-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Slides stack absolutely; the active one cross-fades in. */
+.cover-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 700ms ease, visibility 700ms;
+}
+
+.cover-slide.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Screenshot background, tinted per-game via its hashed hue so every
+   slide reads like a movie poster rather than a raw capture. */
+.cover-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 70% 20%, hsl(var(--hue, 230) 60% 22%), transparent 60%),
+    linear-gradient(160deg, #0b0d16 0%, #141827 55%, #0b0d16 100%);
+  --hue: 230;
+}
+
+.cover-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(0.85) contrast(1.05) brightness(0.82);
+  transform: scale(1.02);
+}
+
+/* Cinematic overlays: color wash + vignette + letterbox gradient. */
+.cover-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to top,
+      rgba(4, 5, 10, 0.94) 0%,
+      rgba(4, 5, 10, 0.55) 34%,
+      rgba(4, 5, 10, 0.18) 62%,
+      rgba(4, 5, 10, 0.55) 100%
+    ),
+    linear-gradient(to right, hsl(var(--hue, 230) 65% 14% / 0.45), transparent 65%);
+  mix-blend-mode: normal;
+}
+
+.cover-content {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0 6vw 4.5rem;
+  max-width: 46rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+}
+
+.cover-kicker {
+  font-size: 0.68rem;
+  letter-spacing: 0.42em;
+  color: #a9b4d6;
+  text-transform: uppercase;
+}
+
+.cover-title {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 4.2rem);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #ffffff 30%, #c9d2ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 14px rgba(0, 0, 0, 0.65));
+}
+
+.cover-meta {
+  font-size: 0.85rem;
+  color: #ffd47e;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cover-story {
+  margin: 0.15rem 0 0;
+  font-size: clamp(0.85rem, 1.6vw, 1.02rem);
+  line-height: 1.55;
+  color: #d7dcea;
+  max-width: 40rem;
+}
+
+.cover-controls-label {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #8e99bd;
+}
+
+.cover-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.2rem;
+}
+
+.cover-key-chip {
+  font-size: 0.8rem;
+  color: #cfd6ea;
+  white-space: nowrap;
+}
+
+.cover-key-chip kbd {
+  font-family: inherit;
+  font-size: 0.72rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 0.35rem;
+  border: 1px solid #4a5473;
+  border-bottom-width: 2px;
+  background: #1b2133;
+  color: #ffffff;
+}
+
+.cover-play-btn {
+  align-self: flex-start;
+  margin-top: 0.9rem;
+  padding: 0.65rem 1.6rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0a0c14;
+  background: linear-gradient(180deg, #ffe9a8, #ffc94d);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(255, 201, 77, 0.35);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.cover-play-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 10px 30px rgba(255, 201, 77, 0.5);
+}
+
+/* Bottom bar: prev/next, counter, browse-all. */
+.cover-bottom {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 5vw 0.45rem;
+  background: #06070c;
+}
+
+.cover-nav-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #dfe4f4;
+  background: #161b2b;
+  border: 1px solid #2c3550;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.cover-nav-btn:hover {
+  background: #222941;
+}
+
+.cover-counter {
+  font-size: 0.78rem;
+  color: #98a2c4;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cover-browse-btn {
+  margin-left: auto;
+  padding: 0.4rem 1rem;
+  font-size: 0.78rem;
+  color: #dfe4f4;
+  background: transparent;
+  border: 1px solid #39415e;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.cover-browse-btn:hover {
+  background: #161b2b;
+}
+
+/* 4-second auto-cycle progress bar (driven by .run restarts). */
+.cover-progress-track {
+  height: 3px;
+  background: #131728;
+}
+
+.cover-progress {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ffc94d, #ff9d4d);
+}
+
+.cover-progress.run {
+  animation: cover-progress-fill 4s linear forwards;
+}
+
+@keyframes cover-progress-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.cover-credits {
+  padding: 0.4rem 5vw 0.6rem;
+  text-align: center;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #6c7699;
+  background: #06070c;
+}
+
+@media (max-width: 640px) {
+  .cover-content {
+    padding: 0 5vw 3.4rem;
+  }
+
+  .cover-story {
+    font-size: 0.82rem;
+  }
+}

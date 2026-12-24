@@ -8,11 +8,15 @@ A pnpm workspace of DeepSeek Harness plugin bundles. Every folder under `plugins
 
 Every game is also playable at **<https://dinhduy.github.io/dsh-arcade-games/>** — a fully static host under [`docs/`](docs/) that runs the browser halves of the plugins with React 18 + Cordis, no backend.
 
+The landing page is a **movie-style cover carousel** of every game: each slide shows the title, the original release year and publisher, a short story blurb, and how-to-play key hints over a tinted in-game screenshot, cycling automatically every 4 seconds. Cover data lives in `docs/games-meta.json` and poster captures in `docs/assets/games/<id>.jpg`. Individual games are deep-linkable via hashes: `#/tetris`, `#/snake`, … A blank or unknown hash shows the cover; "Browse all games" drops into the classic sidebar shell.
+
 Publishing flow:
 
 1. `node docs/sync.mjs` discovers every publishable bundle under `plugins/` (a directory with `package.json` + a `client.js` containing the `__ModuleLoader__.load` marker) and mirrors its browser half byte-identical into `docs/plugins/<name>/` (generated output, git-ignored). `--check` verifies the mirrors in CI.
 2. Every push to `main` runs [.github/workflows/pages.yml](.github/workflows/pages.yml), which re-syncs, verifies, and deploys `docs/` to GitHub Pages (workflow build type).
 3. `docs/build-vendor.mjs` rebuilds the vendored Cordis bundle when the runtime version changes; the React UMD builds live in `docs/vendor/`.
+
+For local development, a [Makefile](Makefile) wraps the common tasks — run `make` for the list (`make serve` serves `docs/` on `http://127.0.0.1:8080/`, `make sync`/`make check` mirror and verify the plugin bundles, `make vendor` rebuilds the vendored Cordis bundle).
 
 Known harmless 404s on the static host (bundles degrade gracefully; per the repo rules the plugins are never modified):
 

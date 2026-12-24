@@ -5,6 +5,7 @@
 // through its factory(require) surface, and renders the sidebar nav plus
 // the active panel with React 18.
 import { Context } from '../vendor/cordis.js';
+import { mountCover } from './cover.js';
 
 const React = window.React;
 const ReactDOM = window.ReactDOM;
@@ -171,9 +172,15 @@ function unmountMain() {
   }
 }
 
+let cover = null; // set in boot(); the movie-style landing carousel
+
 function selectPanel(key) {
   const entry = mainPanels.get(key);
   if (!entry) return;
+  if (window.location.hash !== '#/' + key) {
+    window.history.replaceState(null, '', '#/' + key);
+  }
+  if (cover) cover.hide();
   // Unmount the previous root BEFORE clearing the container, otherwise
   // stale components keep re-rendering into the new root.
   unmountMain();
@@ -257,9 +264,31 @@ async function boot() {
     }
   }
 
-  // Auto-select the first sidebar entry.
-  const entries = sortedSidebar();
-  if (entries.length) selectPanel(entries[0].id);
+  // Mount the movie-style cover carousel (hidden until requested).
+  cover = mountCover({
+    getEntries: sortedSidebar,
+    labelOf,
+    play: (id) => {
+      if (mainPanels.has(id)) selectPanel(id);
+      else console.warn('[host] no panel registered for', id);
+    },
+  });
+
+  // Route: #/<game-id> opens that game; anything else (default) shows
+  // the cover. Follow hash changes made anywhere else in the app.
+  const route = () => {
+    const id = decodeURIComponent(
+      (window.location.hash.match(/^#\/(.+)$/) || [])[1] || '',
+    ).trim();
+    if (id && mainPanels.has(id)) {
+      if (currentKey !== id) selectPanel(id);
+      else if (cover) cover.hide(); // re-click of the active game: drop cover
+    } else {
+      if (cover) cover.show();
+    }
+  };
+  window.addEventListener('hashchange', route);
+  route();
 
   const loaded = bundles.length - errors.length;
   setStatus(
