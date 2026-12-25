@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'farkle.panel';
     const PANEL_ID = 'farkle';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Farkle',
         title: 'Farkle',
         controls: 'Space: roll · B: bank · 1-6: select dice · R: restart',
+        controlsTouch: 'Tap ROLL to roll · Tap BANK to bank · Tap dice to select · Tap to restart',
         score: 'SCORE',
         bank: 'BANK',
         roll: 'ROLL',
@@ -26,12 +27,14 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '骰子险赌',
         title: '骰子险赌',
         controls: '空格：掷骰 · B：结算银行 · 1-6：选骰 · R：重新开始',
+        controlsTouch: '点按掷骰掷骰 · 点按银行结算 · 点按骰子选择 · 点击重开',
         score: '分数',
         bank: '银行',
         roll: '掷骰',
@@ -39,6 +42,7 @@ window.__ModuleLoader__.load({
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -51,6 +55,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: ROLL/BANK button taps, die-select taps and
+    // menu/youWin/gameOver taps (start/restart) already existed;
+    // the wave adds wording variants only. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ----------------------------------------------------------------
     // Geometry & constants (logical canvas coordinates)
@@ -608,11 +696,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, 220);
         ctx.fillStyle = '#cfe0d6';
         ctx.font = '18px system-ui, sans-serif';
-        ctx.fillText(tk('controls'), W / 2, 290);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 290);
         if (blink) {
           ctx.fillStyle = '#eef2f7';
           ctx.font = 'bold 22px system-ui, sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, 380);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 380);
         }
       } else if (g.phase === 'youWin' || g.phase === 'gameOver') {
         ctx.fillStyle = 'rgba(6, 14, 10, 0.82)';
@@ -631,7 +719,7 @@ window.__ModuleLoader__.load({
         if (blink) {
           ctx.fillStyle = '#eef2f7';
           ctx.font = 'bold 22px system-ui, sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, 380);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 380);
         }
       }
     }
@@ -720,6 +808,11 @@ window.__ModuleLoader__.load({
     function FarkleGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. ROLL/BANK
+      // button taps, die-select taps and menu/youWin/gameOver taps
+      // (start/restart) already existed; only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -900,7 +993,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

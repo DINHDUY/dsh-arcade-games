@@ -1,27 +1,8 @@
 # DINHDUY/dsh-arcade-games
 
-Arcade games as dsh-plugins
+Classic arcade games
 
 A pnpm workspace of DeepSeek Harness plugin bundles. Every folder under `plugins/` is an independent bundle package: it carries its own `package.json` (declaring `dsh.bundle.patch`), its `cordis.patch.yml`, and its sources.
-
-## Play in the browser (GitHub Pages)
-
-Every game is also playable at **<https://dinhduy.github.io/dsh-arcade-games/>** — a fully static host under [`docs/`](docs/) that runs the browser halves of the plugins with React 18 + Cordis, no backend.
-
-The landing page is a **movie-style cover carousel** of every game: each slide shows the title, the original release year and publisher, a short story blurb, and how-to-play key hints over a tinted in-game screenshot, cycling automatically every 4 seconds. Cover data lives in `docs/games-meta.json` and poster captures in `docs/assets/games/<id>.jpg`. Individual games are deep-linkable via hashes: `#/tetris`, `#/snake`, … A blank or unknown hash shows the cover; "Browse all games" drops into the classic sidebar shell.
-
-Publishing flow:
-
-1. `node docs/sync.mjs` discovers every publishable bundle under `plugins/` (a directory with `package.json` + a `client.js` containing the `__ModuleLoader__.load` marker) and mirrors its browser half byte-identical into `docs/plugins/<name>/` (generated output, git-ignored). `--check` verifies the mirrors in CI.
-2. Every push to `main` runs [.github/workflows/pages.yml](.github/workflows/pages.yml), which re-syncs, verifies, and deploys `docs/` to GitHub Pages (workflow build type).
-3. `docs/build-vendor.mjs` rebuilds the vendored Cordis bundle when the runtime version changes; the React UMD builds live in `docs/vendor/`.
-
-For local development, a [Makefile](Makefile) wraps the common tasks — run `make` for the list (`make serve` serves `docs/` on `http://127.0.0.1:8080/`, `make sync`/`make check` mirror and verify the plugin bundles, `make vendor` rebuilds the vendored Cordis bundle).
-
-Known harmless 404s on the static host (bundles degrade gracefully; per the repo rules the plugins are never modified):
-
-- **ffvii** POSTs to the root-absolute `/api/ffvii.rpc` (host-side narrative engine); the panel catches the failure and falls back to its built-in deterministic play.
-- **whack-a-mole** loads `./icon.svg` relative to the page root; the nav entry simply shows its text label.
 
 ## Install a plugin with DeepSeek Harness
 
@@ -48,7 +29,6 @@ Each plugin installs from this repository with the repository URL plus a `#path:
    - **@local/bubble-shooter** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/bubble-shooter`
    - **@local/centipede** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/centipede`
    - **@local/checkers** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/checkers`
-   - **@local/chess-lite** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/chess-lite`
    - **@local/collapse** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/collapse`
    - **@local/color-test** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/color-test`
    - **@local/connect-four** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/connect-four`
@@ -59,6 +39,7 @@ Each plugin installs from this repository with the repository URL plus a `#path:
    - **@local/dodge** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/dodge`
    - **@local/donkey-kong** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/donkey-kong`
    - **@local/dots-and-boxes** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/dots-and-boxes`
+   - **@local/dsh-plugin-p2p-relay** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/dsh-plugin-p2p-relay`
    - **@local/egg-catcher** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/egg-catcher`
    - **@local/endless-runner** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/endless-runner`
    - **@local/farkle** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/farkle`
@@ -78,6 +59,7 @@ Each plugin installs from this repository with the repository URL plus a `#path:
    - **@local/lights-out** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/lights-out`
    - **@local/ludo** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/ludo`
    - **@local/lunar-lander** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/lunar-lander`
+   - **@local/madden-27** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/madden-27`
    - **@local/mastermind** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/mastermind`
    - **@local/match-3** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/match-3`
    - **@local/maze** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/maze`
@@ -93,6 +75,7 @@ Each plugin installs from this repository with the repository URL plus a `#path:
    - **@local/pipe-mania** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/pipe-mania`
    - **@local/poker-draw** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/poker-draw`
    - **@local/pong** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/pong`
+   - **@local/qmon-monitor** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/qmon-monitor`
    - **@local/reaction** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/reaction`
    - **@local/reversi** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/reversi`
    - **@local/rps** v1.0.0 — `github:DINHDUY/dsh-arcade-games#path:/plugins/rps`
@@ -236,12 +219,6 @@ Each plugin installs from this repository with the repository URL plus a `#path:
 - **Type:** Web panel bundle (Host + Client)
 - **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/checkers`
 
-### @local/chess-lite v1.0.0
-
-- **Directory:** `plugins/chess-lite/`
-- **Type:** Web panel bundle (Host + Client)
-- **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/chess-lite`
-
 ### @local/collapse v1.0.0
 
 - **Directory:** `plugins/collapse/`
@@ -301,6 +278,14 @@ Each plugin installs from this repository with the repository URL plus a `#path:
 - **Directory:** `plugins/dots-and-boxes/`
 - **Type:** Web panel bundle (Host + Client)
 - **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/dots-and-boxes`
+
+### @local/dsh-plugin-p2p-relay v1.0.0
+
+Zero-server, client-to-client WebRTC message exchange powered by Trystero (Nostr relays): a host p2p service, a window.dshP2P browser bridge, and a P2P Relay diagnostics/lobby panel.
+
+- **Directory:** `plugins/dsh-plugin-p2p-relay/`
+- **Type:** Web panel bundle (Host + Client)
+- **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/dsh-plugin-p2p-relay`
 
 ### @local/egg-catcher v1.0.0
 
@@ -418,6 +403,12 @@ Lights Out — a canvas toggle puzzle presented as a native Harness Web UI panel
 - **Type:** Web panel bundle (Host + Client)
 - **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/lunar-lander`
 
+### @local/madden-27 v1.0.0
+
+- **Directory:** `plugins/madden-27/`
+- **Type:** Web panel bundle (Host + Client)
+- **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/madden-27`
+
 ### @local/mastermind v1.0.0
 
 - **Directory:** `plugins/mastermind/`
@@ -509,6 +500,12 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
 - **Directory:** `plugins/pong/`
 - **Type:** Web panel bundle (Host + Client)
 - **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/pong`
+
+### @local/qmon-monitor v1.0.0
+
+- **Directory:** `plugins/qmon-monitor/`
+- **Type:** Web panel bundle (Host + Client)
+- **Install:** `github:DINHDUY/dsh-arcade-games#path:/plugins/qmon-monitor`
 
 ### @local/reaction v1.0.0
 
@@ -680,8 +677,6 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
 
 ## Workspace layout
 
-- docs/
-  - index.html
 - plugins/
   - 2048/
     - locale/
@@ -845,15 +840,6 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
     - icon.svg
     - index.js
     - package.json
-  - chess-lite/
-    - locale/
-      - en.json
-      - zh.json
-    - client.js
-    - cordis.patch.yml
-    - icon.svg
-    - index.js
-    - package.json
   - collapse/
     - locale/
       - en.json
@@ -944,6 +930,18 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
     - icon.svg
     - index.js
     - package.json
+  - dsh-plugin-p2p-relay/
+    - locale/
+      - en.json
+      - zh.json
+    - public/
+      - p2p-bridge.js
+    - client.js
+    - cordis.patch.yml
+    - icon.svg
+    - index.js
+    - package.json
+    - README.md
   - egg-catcher/
     - locale/
       - en.json
@@ -1123,6 +1121,15 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
     - icon.svg
     - index.js
     - package.json
+  - madden-27/
+    - locale/
+      - en.json
+      - zh.json
+    - client.js
+    - cordis.patch.yml
+    - icon.svg
+    - index.js
+    - package.json
   - mastermind/
     - locale/
       - en.json
@@ -1249,6 +1256,15 @@ Nonogram (Picross) canvas logic-puzzle panel plugin for DeepSeek Harness Web.
     - index.js
     - package.json
   - pong/
+    - locale/
+      - en.json
+      - zh.json
+    - client.js
+    - cordis.patch.yml
+    - icon.svg
+    - index.js
+    - package.json
+  - qmon-monitor/
     - locale/
       - en.json
       - zh.json
@@ -1520,3 +1536,7 @@ The repository is an official pnpm workspace: run `pnpm install` at the root to 
 ## License
 
 Released under the MIT.
+
+---
+
+Published with the DeepSeek Harness **plugin-publisher-v2** plugin.

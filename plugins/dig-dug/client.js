@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'dig-dug.panel';
     const PANEL_ID = 'dig-dug';
@@ -13,25 +13,112 @@ window.__ModuleLoader__.load({
         'panel.label': 'Dig Dug',
         title: 'Dig Dug',
         controls: 'Move: arrows / WASD · Attack: Space · Start: Enter',
+        controlsTouch: 'Hold ◀ ▲ ▼ ▶ to move · Tap POP to attack / start',
         score: 'SCORE',
         lives: 'LIVES',
         level: 'LV',
         time: 'TIME',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP POP TO START',
+        actionBtn: 'POP',
       },
       zh: {
         'panel.label': '挖金子',
         title: '挖金子',
         controls: '移动：方向键 / WASD · 攻击：空格 · 开始：回车键',
+        controlsTouch: '按住 ◀ ▲ ▼ ▶ 移动 · 点击「攻击」攻击或开始',
         score: '分数',
         lives: '生命',
         level: '关卡',
         time: '时间',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击「攻击」开始',
+        actionBtn: '攻击',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect tablets/phones and show an on-screen
+    // control bar (◀ ▲ ▼ ▶ movement holds writing the same g.held
+    // codes the keyboard pushes + a POP tap doing what Space does),
+    // make the canvas tappable to start from the menu / game-over
+    // screens, and switch hint wording. Keyboard input is never gated.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     let T = (key) => key;
     function tk(key) {
@@ -41,6 +128,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants
@@ -890,7 +979,11 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 40);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H / 2 + 40,
+        );
       }
     }
 
@@ -908,7 +1001,11 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 44);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H / 2 + 44,
+        );
       }
     }
 
@@ -975,6 +1072,11 @@ window.__ModuleLoader__.load({
         typeof (props && props.t) === 'function' ? props.t : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Bridge from the on-screen touch controls into the game state.
+      const gameRef = useRef(null);
+      // Touch device auto-detection: control bar + hint wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -983,6 +1085,7 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -1062,18 +1165,88 @@ window.__ModuleLoader__.load({
         raf = requestAnimationFrame(loop);
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
+        // Touch: tapping the canvas starts from the menu / game-over
+        // screens (same as Enter). During play the on-screen POP
+        // button attacks, so canvas taps are ignored then.
+        const onCanvasPointerDown = (e) => {
+          if (g.state === 'menu' || g.state === 'gameover') {
+            e.preventDefault();
+            g.pressed.start = true;
+          }
+        };
+        canvas.addEventListener('pointerdown', onCanvasPointerDown);
 
         return () => {
           cancelAnimationFrame(raf);
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
           window.removeEventListener('keyup', onKeyUp);
+          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
         };
       }, []);
+
+      // ◀ ▲ ▼ ▶ are hold buttons pushing the same g.held DIR_CODES the
+      // keyboard pushes (pointer capture keeps the hold alive when a
+      // finger slides off). POP taps do what Space does: attack while
+      // playing, start from the menu / game-over screens. Keyboard
+      // input is never gated.
+      const holdProps = (keyCode) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (!g) return;
+          if (!g.held.includes(keyCode)) g.held.push(keyCode);
+          g.player.dir = DIR_CODES[keyCode];
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (!g) return;
+          const i = g.held.indexOf(keyCode);
+          if (i >= 0) g.held.splice(i, 1);
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (!g) return;
+          const i = g.held.indexOf(keyCode);
+          if (i >= 0) g.held.splice(i, 1);
+        },
+      });
+      const actionProps = {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (!g) return;
+          if (g.state === 'playing') firePuff(g);
+          else g.pressed.start = true;
+        },
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
 
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -1117,7 +1290,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(
@@ -1141,9 +1314,94 @@ window.__ModuleLoader__.load({
             style: {
               display: 'block',
               imageRendering: 'pixelated',
+              // Touch-only: tap-to-start on the menu / game-over
+              // screens; keep page gestures from double-tap-zooming.
+              touchAction: 'manipulation',
             },
           }),
         ),
+        // Touch-only control bar: ◀ ▲ ▼ ▶ movement holds + POP tap.
+        // Hidden on desktop (arrows / WASD / Space / Enter remain the
+        // only inputs there). Hold buttons push the same g.held codes
+        // the keyboard pushes; POP does what Space does. Keyboard
+        // input is never gated.
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...holdProps('ArrowLeft'),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▲',
+                    ...holdProps('ArrowUp'),
+                    style: ctlBtnStyle,
+                  },
+                  '▲',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▼',
+                    ...holdProps('ArrowDown'),
+                    style: ctlBtnStyle,
+                  },
+                  '▼',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...holdProps('ArrowRight'),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('actionBtn'),
+                    ...actionProps,
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('actionBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

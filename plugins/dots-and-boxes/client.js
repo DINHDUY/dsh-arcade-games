@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'dots-and-boxes.panel';
     const PANEL_ID = 'dots-and-boxes';
@@ -21,22 +21,26 @@ window.__ModuleLoader__.load({
         title: 'Dots & Boxes',
         controls:
           'Mouse: hover + click a line · Keys: arrows move, Space/Enter draw, R restart',
+        controlsTouch: 'Tap: draw a line · Keys: arrows move, Space/Enter draw, R restart',
         yourTurn: 'Your turn',
         youWin: 'You win!',
         gameOver: 'The computer wins',
         draw: 'Draw',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '点格棋',
         title: '点格棋',
         controls: '鼠标：悬停并点击线条 · 键盘：方向键移动，空格/回车画线，R 重开',
+        controlsTouch: '点按：画线 · 键盘：方向键移动，空格/回车画线，R 重开',
         yourTurn: '你的回合',
         youWin: '你赢了！',
         gameOver: '电脑获胜',
         draw: '平局',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -49,6 +53,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: line drawing already took pointer taps (turn-
+    // gated, so same-tick extra taps only ever fire on an earned
+    // extra turn) and menu/over taps start/restart natively. The
+    // wave adds wording variants (tap-based controls hint). Auto-
+    // detected via ontouchstart / maxTouchPoints / (pointer:
+    // coarse), re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. 6x6 dots => 5x5 = 25 boxes. Segments:
@@ -150,7 +239,7 @@ window.__ModuleLoader__.load({
       if (g.h[r][c] !== 0) n++;
       if (g.h[r + 1][c] !== 0) n++;
       if (g.v[r][c] !== 0) n++;
-      if (g.v[r + 1][c] !== 0) n++;
+      if (g.v[r][c + 1] !== 0) n++;
       return n;
     }
 
@@ -521,11 +610,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, OY + 90);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText(tk('controls'), W / 2, OY + 135);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, OY + 135);
       if (blinkOn(g)) {
         ctx.fillStyle = 'rgba(' + TEAL_RGB + ', 0.95)';
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, OY + 200);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, OY + 200);
       }
     }
 
@@ -561,7 +650,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, OY + 200);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, OY + 200);
       }
     }
 
@@ -647,6 +736,9 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -892,7 +984,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

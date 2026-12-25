@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'blackjack.panel';
     const PANEL_ID = 'blackjack';
@@ -19,20 +19,24 @@ window.__ModuleLoader__.load({
         'panel.label': 'Blackjack',
         title: 'Blackjack',
         controls: 'H: hit · S: stand · D: double · R: restart · Enter: deal',
+        controlsTouch: 'Tap H / S / D to play · Tap to deal / restart',
         chips: 'CHIPS',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO DEAL',
+        pressStartTouch: 'TAP TO DEAL',
       },
 
       zh: {
         'panel.label': '21点',
         title: '21点',
         controls: 'H：要牌 · S：停牌 · D：加倍 · R：重新开始 · 回车：发牌',
+        controlsTouch: '点按 H / S / D 出牌 · 点按发牌 / 重开',
         chips: '筹码',
         youWin: '你赢了',
         gameOver: '游戏结束',
         pressStart: '按回车键发牌',
+        pressStartTouch: '点击发牌',
       },
     };
 
@@ -45,6 +49,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: H/S/D/deal buttons already took pointer taps
+    // (actions are state-guarded, so same-tick extra taps are
+    // rejected) and the wave adds tap-to-restart on the gameover
+    // screen plus wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Table geometry. Fixed logical canvas 760x640, letterboxed into the
@@ -477,7 +566,7 @@ window.__ModuleLoader__.load({
       } else if (g.state === 'menu' || g.state === 'result') {
         if (g.chips >= BET || g.state === 'menu') {
           const bw = 230;
-          drawButton(ctx, g, (W - bw) / 2, 470, bw, BH, tk('pressStart'), 'deal', g.chips >= BET);
+          drawButton(ctx, g, (W - bw) / 2, 470, bw, BH, touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), 'deal', g.chips >= BET);
         }
       }
     }
@@ -520,11 +609,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 220);
       ctx.fillStyle = '#c8d6cc';
       ctx.font = '13px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, 280);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 280);
       if (blinkOn(g)) {
         ctx.fillStyle = '#7dff9b';
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 330);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 330);
       }
     }
 
@@ -545,7 +634,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#7dff9b';
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 370);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 370);
       }
     }
 
@@ -641,6 +730,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Gameover
+      // taps now restart (they used to be ignored — no button is
+      // drawn there — leaving touch users stuck).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -688,6 +782,13 @@ window.__ModuleLoader__.load({
           e.preventDefault();
           const p = toLogical(e);
           g.pointer = p;
+          if (g.state === 'gameover') {
+            // Wave convention: a tap on the gameover screen starts
+            // a new session (no button is drawn there, and it used
+            // to be ignored, so touch users could not restart).
+            newSession(g);
+            return;
+          }
           for (const b of g.buttons) {
             if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
               if (b.action === 'hit') hit(g);
@@ -813,7 +914,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

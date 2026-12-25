@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'paper-toss.panel';
     const PANEL_ID = 'paper-toss';
@@ -19,24 +19,28 @@ window.__ModuleLoader__.load({
         'panel.label': 'Paper Toss',
         title: 'Paper Toss',
         controls: 'Drag back from the ball, release to throw · R restarts',
+        controlsTouch: 'Drag back from the ball, release to throw · Tap to restart',
         score: 'SCORE',
         throws: 'THROWS',
         dragHint: 'Drag back from the ball, then release!',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP OR PRESS ENTER TO START',
       },
 
       zh: {
         'panel.label': '纸团投掷',
         title: '纸团投掷',
         controls: '按住纸团向后拖拽，松开投掷 · R 键重开',
+        controlsTouch: '按住纸团向后拖拽，松开投掷 · 点按重开',
         score: '得分',
         throws: '剩余',
         dragHint: '按住纸团向后拖拽，松开即投掷！',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点按或按回车开始',
       },
     };
 
@@ -49,6 +53,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: the slingshot drag already works via the
+    // pointerdown/touchstart handlers; the wave adds tap-anywhere
+    // start on the menu/over overlays plus wording variants.
+    // Auto-detected via ontouchstart / maxTouchPoints / (pointer:
+    // coarse), re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Scene geometry. Logical canvas 640x640, letterboxed into the panel.
@@ -525,7 +613,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 370);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 370);
       }
     }
 
@@ -553,12 +641,12 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title').toUpperCase(), W / 2, 230);
         ctx.fillStyle = '#9fb3d1';
         ctx.font = '12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('controls'), W / 2, 280);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 280);
         ctx.fillText(tk('score') + ' ' + WIN_SCORE + ' / ' + TOTAL_THROWS + ' → ' + tk('youWin'), W / 2, 305);
         if (blinkOn(g)) {
           ctx.fillStyle = '#8bff5e';
           ctx.font = 'bold 14px "Courier New", Courier, monospace';
-          ctx.fillText(tk('pressStart'), W / 2, 360);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 360);
         }
       } else if (g.state === 'over') {
         if (g.score >= WIN_SCORE) drawOverlay(ctx, g, 'youWin', '#8bff5e');
@@ -633,6 +721,8 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -678,7 +768,13 @@ window.__ModuleLoader__.load({
         // release to throw. Touch dragging is kept gesture-free.
         const onPointerDown = (e) => {
           e.preventDefault();
-          if (g.state !== 'play' || g.ball.phase !== 'rest') return;
+          if (g.state !== 'play') {
+            // Tap anywhere starts/restarts from the menu/over
+            // overlays (all pointer types).
+            g.pressed.start = true;
+            return;
+          }
+          if (g.ball.phase !== 'rest') return;
           const p = toLogical(e);
           if (Math.hypot(p.x - g.ball.x, p.y - g.ball.y) < 52) {
             g.aiming = true;
@@ -801,7 +897,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

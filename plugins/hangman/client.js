@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'hangman.panel';
     const PANEL_ID = 'hangman';
@@ -19,24 +19,112 @@ window.__ModuleLoader__.load({
         'panel.label': 'Hangman',
         title: 'Hangman',
         controls: 'Guess: type A–Z or click keys · Start: Enter',
+        controlsTouch: 'Guess: type A–Z or tap keys · Start: tap',
         level: 'LV',
         lives: 'LIVES',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '猜单词',
         title: '猜单词',
         controls: '猜字母：键盘 A–Z 或点击按键 · 开始：回车键',
+        controlsTouch: '猜字母：键盘 A–Z 或点按按键 · 点击开始',
         level: '关卡',
         lives: '生命',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: tapping on-screen keys is pointer-native and
+    // every guess is an independent phase-gated action (already-
+    // guessed keys do nothing), so multi-touch needs no ownership
+    // changes. The wave adds tap-anywhere start/continue on the
+    // menu/win/gameover overlays (previously keyboard-only) and
+    // wording variants. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Locale translate; bound in apply(). Falls back to the key itself.
     let T = (key) => key;
@@ -47,6 +135,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Word banks: common English words, UPPERCASE A–Z only, grouped by
@@ -474,11 +564,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 250);
       ctx.font = '13px ' + FONT_MONO;
       ctx.fillStyle = '#9fb3d1';
-      ctx.fillText(tk('controls'), W / 2, 302);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        302,
+      );
       if (blinkOn(g)) {
         ctx.font = 'bold 15px ' + FONT_MONO;
         ctx.fillStyle = '#5dff8a';
-        ctx.fillText(tk('pressStart'), W / 2, 360);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          360,
+        );
       }
     }
 
@@ -500,7 +598,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.font = 'bold 15px ' + FONT_MONO;
         ctx.fillStyle = '#ffb84d';
-        ctx.fillText(tk('pressStart'), W / 2, 380);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          380,
+        );
       }
     }
 
@@ -518,7 +620,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.font = 'bold 15px ' + FONT_MONO;
         ctx.fillStyle = '#5dff8a';
-        ctx.fillText(tk('pressStart'), W / 2, 372);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          372,
+        );
       }
     }
 
@@ -541,6 +647,10 @@ window.__ModuleLoader__.load({
     function HangmanGame() {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + tap-anywhere
+      // overlay start (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -605,6 +715,13 @@ window.__ModuleLoader__.load({
 
         const onPointerDown = (e) => {
           e.preventDefault();
+          // Tap anywhere on the menu/win/gameover overlays starts
+          // or continues (previously keyboard-only). During play,
+          // taps hit the on-screen keyboard.
+          if (g.state !== 'playing') {
+            g.pressed.enter = true;
+            return;
+          }
           const pos = canvasPos(e);
           const k = keyAt(pos.x, pos.y);
           if (k) guessLetter(g, k.ch);
@@ -705,7 +822,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

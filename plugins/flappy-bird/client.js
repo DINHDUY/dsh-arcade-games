@@ -26,6 +26,7 @@ window.__ModuleLoader__.load({
 		const en = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Click or press Space to flap',
+			'game.readyTouch': 'Tap to flap', 'game.retryTouch': 'Tap to retry',
 			'game.over': 'Game over',
 			'game.score': 'Score',
 			'game.best': 'Best',
@@ -34,6 +35,7 @@ window.__ModuleLoader__.load({
 		const zh = {
 			'panel.label': '像素鸟',
 			'game.ready': '点击或按空格键扇动翅膀',
+			'game.readyTouch': '点击屏幕扇动翅膀', 'game.retryTouch': '点击屏幕重新开始',
 			'game.over': '游戏结束',
 			'game.score': '得分',
 			'game.best': '最高分',
@@ -42,6 +44,7 @@ window.__ModuleLoader__.load({
 		const ja = {
 			'panel.label': 'フラッピーバード',
 			'game.ready': 'クリックまたはスペースキーで羽ばたく',
+			'game.readyTouch': 'タップで羽ばたく', 'game.retryTouch': 'タップでリトライ',
 			'game.over': 'ゲームオーバー',
 			'game.score': 'スコア',
 			'game.best': 'ベスト',
@@ -50,6 +53,7 @@ window.__ModuleLoader__.load({
 		const es = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Haz clic o pulsa Espacio para aletear',
+			'game.readyTouch': 'Toca para aletear', 'game.retryTouch': 'Toca para reintentar',
 			'game.over': 'Fin de la partida',
 			'game.score': 'Puntos',
 			'game.best': 'Récord',
@@ -58,6 +62,7 @@ window.__ModuleLoader__.load({
 		const fr = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Clique ou appuie sur Espace pour voler',
+			'game.readyTouch': 'Appuyez pour voler', 'game.retryTouch': 'Appuyez pour rejouer',
 			'game.over': 'Partie terminée',
 			'game.score': 'Score',
 			'game.best': 'Record',
@@ -66,6 +71,7 @@ window.__ModuleLoader__.load({
 		const de = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Klicke oder drücke Leertaste zum Flattern',
+			'game.readyTouch': 'Zum Flattern tippen', 'game.retryTouch': 'Zum Neustart tippen',
 			'game.over': 'Game over',
 			'game.score': 'Punkte',
 			'game.best': 'Rekord',
@@ -74,6 +80,7 @@ window.__ModuleLoader__.load({
 		const ru = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Щёлкните или нажмите пробел, чтобы взлететь',
+			'game.readyTouch': 'Коснитесь, чтобы взлететь', 'game.retryTouch': 'Коснитесь, чтобы повторить',
 			'game.over': 'Игра окончена',
 			'game.score': 'Счёт',
 			'game.best': 'Рекорд',
@@ -82,12 +89,93 @@ window.__ModuleLoader__.load({
 		const pt = {
 			'panel.label': 'Flappy Bird',
 			'game.ready': 'Clique ou pressione Espaço para bater as asas',
+			'game.readyTouch': 'Toque para bater as asas', 'game.retryTouch': 'Toque para tentar de novo',
 			'game.over': 'Fim de jogo',
 			'game.score': 'Pontos',
 			'game.best': 'Recorde',
 			'game.retry': 'Clique ou pressione Espaço para tentar de novo',
 		};
 		const dictionaries = { en, zh, ja, es, fr, de, ru, pt };
+
+		// ------------------------------------------------------------------
+		// Touch support: auto-detect touch devices (phones / tablets). On
+		// touch devices the game shows touch-first hints and accepts
+		// multi-touch input; keyboard input always stays active. Re-checks
+		// on resize / orientation / pointer changes, so rotating a tablet
+		// or resizing a window re-evaluates live.
+		// ------------------------------------------------------------------
+		function touchCapable() {
+			if (typeof window === 'undefined') return false;
+			if ('ontouchstart' in window) return true;
+			return (
+				typeof navigator !== 'undefined' &&
+				(navigator.maxTouchPoints || 0) > 0
+			);
+		}
+
+		function readDeviceInfo(el) {
+			if (typeof window === 'undefined') {
+				return {
+					touch: false,
+					coarse: false,
+					phone: false,
+					tablet: false,
+					touchUI: false,
+					panelW: 1280,
+				};
+			}
+			const touch = touchCapable();
+			const coarse = window.matchMedia
+				? window.matchMedia('(pointer: coarse)').matches
+				: false;
+			const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+			const touchUI = touch || coarse;
+			return {
+				touch,
+				coarse,
+				panelW,
+				touchUI,
+				phone: touchUI && panelW < 600,
+				tablet: touchUI && panelW >= 600,
+			};
+		}
+
+		function useDeviceInfo() {
+			const rootRef = React.useRef(null);
+			const [info, setInfo] = React.useState(() => readDeviceInfo(null));
+			React.useEffect(() => {
+				if (typeof window === 'undefined') return undefined;
+				const update = () => setInfo(readDeviceInfo(rootRef.current));
+				const mqs = [];
+				if (window.matchMedia) {
+					const mq = window.matchMedia('(pointer: coarse)');
+					mqs.push(mq);
+					if (mq.addEventListener) mq.addEventListener('change', update);
+					else if (mq.addListener) mq.addListener(update);
+				}
+				window.addEventListener('resize', update);
+				window.addEventListener('orientationchange', update);
+				let ro = null;
+				if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+					ro = new ResizeObserver(update);
+					ro.observe(rootRef.current);
+				}
+				return () => {
+					for (const mq of mqs) {
+						if (mq.removeEventListener) {
+							mq.removeEventListener('change', update);
+						} else if (mq.removeListener) {
+							mq.removeListener(update);
+						}
+					}
+					window.removeEventListener('resize', update);
+					window.removeEventListener('orientationchange', update);
+					if (ro) ro.disconnect();
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, []);
+			return { ...info, rootRef };
+		}
 
 		// ------------------------------------------------------------------
 		// Sidebar icon (monochrome, follows the nav entry's currentColor).
@@ -215,6 +303,11 @@ window.__ModuleLoader__.load({
 			const t = typeof props?.t === 'function' ? props.t : (key) => en[key] || key;
 			const wrapRef = React.useRef(null);
 			const canvasRef = React.useRef(null);
+			// Touch device auto-detection; the draw loop reads a ref mirror
+			// so hint text updates live without re-running the game effect.
+			const dev = useDeviceInfo();
+			const devRef = React.useRef(dev);
+			devRef.current = dev;
 			const [best, setBest] = React.useState(readBest);
 			const bestRef = React.useRef(best);
 			bestRef.current = best;
@@ -577,9 +670,10 @@ window.__ModuleLoader__.load({
 				function drawOverlays() {
 					ctx2d.textAlign = 'center';
 					const ui = clamp(vh / BASE_H, 0.7, 1.5);
+					const touchUI = devRef.current.touchUI;
 					if (st.phase === 'ready') {
 						ctx2d.font = `600 ${Math.round(clamp(17 * ui, 13, 24))}px system-ui, sans-serif`;
-						const label = t('game.ready');
+						const label = touchUI ? t('game.readyTouch') : t('game.ready');
 						const pad = 36 * clamp(m.kx, 0.7, 1.6);
 						const bw = Math.min(ctx2d.measureText(label).width + pad, vw - 16);
 						const bh = clamp(44 * ui, 34, 60);
@@ -608,7 +702,7 @@ window.__ModuleLoader__.load({
 						ctx2d.fillText(`${t('game.best')}: ${bestRef.current}`, vw / 2, by + 102 * ui);
 						ctx2d.font = `500 ${Math.round(14 * ui)}px system-ui, sans-serif`;
 						ctx2d.fillStyle = 'rgba(255, 255, 255, 0.85)';
-						ctx2d.fillText(t('game.retry'), vw / 2, by + 140 * ui);
+						ctx2d.fillText(touchUI ? t('game.retryTouch') : t('game.retry'), vw / 2, by + 140 * ui);
 					}
 				}
 
@@ -639,6 +733,8 @@ window.__ModuleLoader__.load({
 				raf = requestAnimationFrame(frame);
 
 				function onPointerDown(event) {
+					// One flap per finger: every pointerdown flaps, so
+					// multi-touch taps (several fingers at once) each count.
 					event.preventDefault();
 					flap();
 				}
@@ -667,6 +763,7 @@ window.__ModuleLoader__.load({
 			return h(
 				'div',
 				{
+					ref: dev.rootRef,
 					style: {
 						display: 'flex',
 						flexDirection: 'column',
@@ -719,7 +816,10 @@ window.__ModuleLoader__.load({
 							height: '100%',
 							display: 'block',
 							cursor: 'pointer',
-							touchAction: 'manipulation',
+							// 'none' keeps browser scrolling / pinch-zoom from
+							// stealing touch drags on the playfield; taps still
+							// reach pointerdown. Mouse behavior is unaffected.
+							touchAction: 'none',
 						},
 					}),
 				),

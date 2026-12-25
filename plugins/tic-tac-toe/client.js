@@ -954,7 +954,16 @@ window.__ModuleLoader__.load({
               padding: '0 12px 12px',
             },
           },
-          h('canvas', { ref: canvasRef, style: { display: 'block' } }),
+          h('canvas', {
+            ref: canvasRef,
+            style: {
+              display: 'block',
+              // Touch-only: keep page scroll/zoom gestures from
+              // interfering with board taps. Tap input itself works on
+              // every device (pointer events) and needs no detection.
+              touchAction: 'manipulation',
+            },
+          }),
         ),
       );
     }

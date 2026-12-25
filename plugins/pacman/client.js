@@ -33,6 +33,11 @@ window.__ModuleLoader__.load({
 			'game.paused': 'Paused',
 			'game.resume': 'Press P to resume',
 			'game.retry': 'Click or press Space to play again',
+			'game.controlsTouch': 'Swipe to move · Pause button',
+			'game.retryTouch': 'Tap to play again',
+			'game.resumeTouch': 'Tap Resume to continue',
+			'game.pauseBtn': 'Pause',
+			'game.resumeBtn': 'Resume',
 			'game.controls': 'Arrows / WASD move · P pause · M mute',
 			'game.mute': 'Mute',
 			'game.unmute': 'Unmute',
@@ -48,6 +53,11 @@ window.__ModuleLoader__.load({
 			'game.paused': '已暂停',
 			'game.resume': '按 P 键继续',
 			'game.retry': '点击或按空格键重新开始',
+			'game.controlsTouch': '滑动移动 · 暂停按钮暂停',
+			'game.retryTouch': '点击重新开始',
+			'game.resumeTouch': '点击“继续”恢复游戏',
+			'game.pauseBtn': '暂停',
+			'game.resumeBtn': '继续',
 			'game.controls': '方向键 / WASD 移动 · P 暂停 · M 静音',
 			'game.mute': '静音',
 			'game.unmute': '取消静音',
@@ -63,6 +73,11 @@ window.__ModuleLoader__.load({
 			'game.paused': '一時停止',
 			'game.resume': 'Pキーで再開',
 			'game.retry': 'クリックまたはスペースキーで再スタート',
+			'game.controlsTouch': 'スワイプで移動 · 一時停止ボタン',
+			'game.retryTouch': 'タップでもう一度プレイ',
+			'game.resumeTouch': '「再開」をタップで続行',
+			'game.pauseBtn': '一時停止',
+			'game.resumeBtn': '再開',
 			'game.controls': '矢印キー / WASD で移動 · P 一時停止 · M ミュート',
 			'game.mute': 'ミュート',
 			'game.unmute': 'ミュート解除',
@@ -78,6 +93,11 @@ window.__ModuleLoader__.load({
 			'game.paused': 'En pausa',
 			'game.resume': 'Pulsa P para continuar',
 			'game.retry': 'Haz clic o pulsa Espacio para volver a jugar',
+			'game.controlsTouch': 'Desliza para mover · Botón de pausa',
+			'game.retryTouch': 'Toca para volver a jugar',
+			'game.resumeTouch': 'Toca Reanudar para continuar',
+			'game.pauseBtn': 'Pausa',
+			'game.resumeBtn': 'Reanudar',
 			'game.controls': 'Flechas / WASD para mover · P pausa · M silenciar',
 			'game.mute': 'Silenciar',
 			'game.unmute': 'Activar el sonido',
@@ -93,6 +113,11 @@ window.__ModuleLoader__.load({
 			'game.paused': 'Pause',
 			'game.resume': 'Appuyez sur P pour reprendre',
 			'game.retry': 'Cliquez ou appuyez sur Espace pour rejouer',
+			'game.controlsTouch': 'Glissez pour bouger · Bouton Pause',
+			'game.retryTouch': 'Appuyez pour rejouer',
+			'game.resumeTouch': 'Appuyez sur Reprendre pour continuer',
+			'game.pauseBtn': 'Pause',
+			'game.resumeBtn': 'Reprendre',
 			'game.controls': 'Flèches / WASD pour bouger · P pause · M muet',
 			'game.mute': 'Couper le son',
 			'game.unmute': 'Activer le son',
@@ -108,6 +133,11 @@ window.__ModuleLoader__.load({
 			'game.paused': 'Pausiert',
 			'game.resume': 'Drücke P zum Fortsetzen',
 			'game.retry': 'Klicke oder drücke Leertaste für einen Neustart',
+			'game.controlsTouch': 'Wischen zum Bewegen · Pause-Taste',
+			'game.retryTouch': 'Zum Neustart tippen',
+			'game.resumeTouch': 'Tippe auf Fortsetzen',
+			'game.pauseBtn': 'Pause',
+			'game.resumeBtn': 'Fortsetzen',
 			'game.controls': 'Pfeiltasten / WASD bewegen · P Pause · M stumm',
 			'game.mute': 'Stumm',
 			'game.unmute': 'Ton an',
@@ -123,6 +153,11 @@ window.__ModuleLoader__.load({
 			'game.paused': 'Пауза',
 			'game.resume': 'Нажмите P, чтобы продолжить',
 			'game.retry': 'Щёлкните или нажмите пробел, чтобы начать заново',
+			'game.controlsTouch': 'Свайп — движение · кнопка «Пауза»',
+			'game.retryTouch': 'Коснитесь, чтобы начать заново',
+			'game.resumeTouch': 'Коснитесь «Продолжить»',
+			'game.pauseBtn': 'Пауза',
+			'game.resumeBtn': 'Продолжить',
 			'game.controls': 'Стрелки / WASD — движение · P — пауза · M — звук',
 			'game.mute': 'Выключить звук',
 			'game.unmute': 'Включить звук',
@@ -138,11 +173,96 @@ window.__ModuleLoader__.load({
 			'game.paused': 'Pausado',
 			'game.resume': 'Pressione P para continuar',
 			'game.retry': 'Clique ou pressione Espaço para jogar de novo',
+			'game.controlsTouch': 'Deslize para mover · Botão de pausa',
+			'game.retryTouch': 'Toque para jogar de novo',
+			'game.resumeTouch': 'Toque em Retomar para continuar',
+			'game.pauseBtn': 'Pausa',
+			'game.resumeBtn': 'Retomar',
 			'game.controls': 'Setas / WASD movem · P pausa · M mudo',
 			'game.mute': 'Silenciar',
 			'game.unmute': 'Ativar som',
 		};
 		const dictionaries = { en, zh, ja, es, fr, de, ru, pt };
+
+		// ------------------------------------------------------------------
+		// Touch support: auto-detect touch devices (phones / tablets). On
+		// touch devices the game shows swipe-first hints and a pause button,
+		// and steers Pac-Man with swipe gestures; keyboard input (arrows /
+		// WASD / Space / P / M) always stays active. Re-checks on resize /
+		// orientation / pointer changes.
+		// ------------------------------------------------------------------
+		function touchCapable() {
+			if (typeof window === 'undefined') return false;
+			if ('ontouchstart' in window) return true;
+			return (
+				typeof navigator !== 'undefined' &&
+				(navigator.maxTouchPoints || 0) > 0
+			);
+		}
+
+		function readDeviceInfo(el) {
+			if (typeof window === 'undefined') {
+				return {
+					touch: false,
+					coarse: false,
+					phone: false,
+					tablet: false,
+					touchUI: false,
+					panelW: 1280,
+				};
+			}
+			const touch = touchCapable();
+			const coarse = window.matchMedia
+				? window.matchMedia('(pointer: coarse)').matches
+				: false;
+			const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+			const touchUI = touch || coarse;
+			return {
+				touch,
+				coarse,
+				panelW,
+				touchUI,
+				phone: touchUI && panelW < 600,
+				tablet: touchUI && panelW >= 600,
+			};
+		}
+
+		function useDeviceInfo() {
+			const rootRef = React.useRef(null);
+			const [info, setInfo] = React.useState(() => readDeviceInfo(null));
+			React.useEffect(() => {
+				if (typeof window === 'undefined') return undefined;
+				const update = () => setInfo(readDeviceInfo(rootRef.current));
+				const mqs = [];
+				if (window.matchMedia) {
+					const mq = window.matchMedia('(pointer: coarse)');
+					mqs.push(mq);
+					if (mq.addEventListener) mq.addEventListener('change', update);
+					else if (mq.addListener) mq.addListener(update);
+				}
+				window.addEventListener('resize', update);
+				window.addEventListener('orientationchange', update);
+				let ro = null;
+				if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+					ro = new ResizeObserver(update);
+					ro.observe(rootRef.current);
+				}
+				return () => {
+					for (const mq of mqs) {
+						if (mq.removeEventListener) {
+							mq.removeEventListener('change', update);
+						} else if (mq.removeListener) {
+							mq.removeListener(update);
+						}
+					}
+					window.removeEventListener('resize', update);
+					window.removeEventListener('orientationchange', update);
+					if (ro) ro.disconnect();
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, []);
+			return { ...info, rootRef };
+		}
 
 		// ------------------------------------------------------------------
 		// Sidebar icon (monochrome, currentColor, eye cutout via evenodd).
@@ -562,10 +682,17 @@ window.__ModuleLoader__.load({
 			const [lives, setLives] = React.useState(3);
 			const [level, setLevel] = React.useState(1);
 			const [muted, setMuted] = React.useState(false);
+			const [pausedUI, setPausedUI] = React.useState(false);
 			const soundRef = React.useRef(null);
 			if (!soundRef.current) soundRef.current = makeSound();
 			const stateRef = React.useRef(null);
 			if (!stateRef.current) stateRef.current = createState();
+			// Touch device auto-detection + bridge for the header pause
+			// button (togglePause lives in the game effect below).
+			const dev = useDeviceInfo();
+			const devRef = React.useRef(dev);
+			devRef.current = dev;
+			const pauseToggleRef = React.useRef(null);
 
 			React.useEffect(() => {
 				const canvas = canvasRef.current;
@@ -909,14 +1036,52 @@ window.__ModuleLoader__.load({
 					}
 				}
 
+				// Bridge for the touch-only header pause button.
+				pauseToggleRef.current = togglePause;
+
 				function toggleMute() {
 					sound.setMuted(!sound.muted);
 					setMuted(sound.muted);
 				}
 
+				// --- touch swipe steering ---------------------------------
+				// One anchor per pointerId so several fingers can steer at
+				// once; a swipe past the threshold sets Pac-Man's desired
+				// direction, then re-anchors so one long drag can chain
+				// direction changes. Mouse clicks keep the old tap-to-start
+				// behavior (pressStart) untouched.
+				const SWIPE_PX = 18;
+				const swipeAnchors = new Map();
+
 				function onPointerDown(event) {
 					event.preventDefault();
+					swipeAnchors.set(event.pointerId, {
+						x: event.clientX,
+						y: event.clientY,
+					});
 					pressStart();
+				}
+
+				function onPointerMove(event) {
+					const anchor = swipeAnchors.get(event.pointerId);
+					if (!anchor) return;
+					const dx = event.clientX - anchor.x;
+					const dy = event.clientY - anchor.y;
+					if (Math.abs(dx) < SWIPE_PX && Math.abs(dy) < SWIPE_PX) {
+						return;
+					}
+					if (Math.abs(dx) >= Math.abs(dy)) {
+						setDesired(dx > 0 ? 1 : -1, 0);
+					} else {
+						setDesired(0, dy > 0 ? 1 : -1);
+					}
+					// Re-anchor so the same drag can steer again.
+					anchor.x = event.clientX;
+					anchor.y = event.clientY;
+				}
+
+				function onPointerEnd(event) {
+					swipeAnchors.delete(event.pointerId);
 				}
 
 				function onKeyDown(event) {
@@ -1091,6 +1256,7 @@ window.__ModuleLoader__.load({
 				let uiScore = st.score;
 				let uiLives = st.lives;
 				let uiLevel = st.level;
+				let uiPaused = st.paused;
 				function syncUi() {
 					if (st.score !== uiScore) {
 						uiScore = st.score;
@@ -1103,6 +1269,10 @@ window.__ModuleLoader__.load({
 					if (st.level !== uiLevel) {
 						uiLevel = st.level;
 						setLevel(st.level);
+					}
+					if (st.paused !== uiPaused) {
+						uiPaused = st.paused;
+						setPausedUI(st.paused);
 					}
 				}
 
@@ -1294,6 +1464,7 @@ window.__ModuleLoader__.load({
 
 				function drawOverlays(c2) {
 					const cxT = COLS / 2;
+					const touchUI = devRef.current.touchUI;
 					if (st.paused) {
 						c2.fillStyle = 'rgba(0,0,0,0.6)';
 						c2.fillRect(0, 0, COLS * tSize, ROWS * tSize);
@@ -1304,7 +1475,11 @@ window.__ModuleLoader__.load({
 						c2.fillText(t('game.paused'), cxT * tSize, 14.5 * tSize);
 						c2.fillStyle = 'rgba(255,255,255,0.75)';
 						c2.font = `${tSize * 0.6}px system-ui, sans-serif`;
-						c2.fillText(t('game.resume'), cxT * tSize, 16.3 * tSize);
+						c2.fillText(
+							touchUI ? t('game.resumeTouch') : t('game.resume'),
+							cxT * tSize,
+							16.3 * tSize,
+						);
 					} else if (st.phase === 'ready') {
 						c2.fillStyle = '#ffe600';
 						c2.font = `bold ${tSize * 1.1}px system-ui, sans-serif`;
@@ -1313,7 +1488,11 @@ window.__ModuleLoader__.load({
 						c2.fillText(t('game.ready'), cxT * tSize, 17.6 * tSize);
 						c2.fillStyle = 'rgba(255,255,255,0.75)';
 						c2.font = `${tSize * 0.55}px system-ui, sans-serif`;
-						c2.fillText(t('game.controls'), cxT * tSize, 19.2 * tSize);
+						c2.fillText(
+							touchUI ? t('game.controlsTouch') : t('game.controls'),
+							cxT * tSize,
+							19.2 * tSize,
+						);
 					} else if (st.phase === 'gameover') {
 						c2.fillStyle = 'rgba(0,0,0,0.72)';
 						const bw = 18 * tSize;
@@ -1331,7 +1510,13 @@ window.__ModuleLoader__.load({
 						if (st.time - st.gameOverAt > 0.8) {
 							c2.fillStyle = 'rgba(255,255,255,0.75)';
 							c2.font = `${tSize * 0.5}px system-ui, sans-serif`;
-							c2.fillText(t('game.retry'), cxT * tSize, 15.8 * tSize);
+							c2.fillText(
+								devRef.current.touchUI
+									? t('game.retryTouch')
+									: t('game.retry'),
+								cxT * tSize,
+								15.8 * tSize,
+							);
 						}
 					}
 				}
@@ -1397,6 +1582,9 @@ window.__ModuleLoader__.load({
 				}
 				raf = requestAnimationFrame(frame);
 				canvas.addEventListener('pointerdown', onPointerDown);
+				canvas.addEventListener('pointermove', onPointerMove);
+				canvas.addEventListener('pointerup', onPointerEnd);
+				canvas.addEventListener('pointercancel', onPointerEnd);
 				window.addEventListener('keydown', onKeyDown);
 				document.addEventListener('visibilitychange', onVisibility);
 
@@ -1404,6 +1592,9 @@ window.__ModuleLoader__.load({
 					cancelAnimationFrame(raf);
 					ro.disconnect();
 					canvas.removeEventListener('pointerdown', onPointerDown);
+					canvas.removeEventListener('pointermove', onPointerMove);
+					canvas.removeEventListener('pointerup', onPointerEnd);
+					canvas.removeEventListener('pointercancel', onPointerEnd);
 					window.removeEventListener('keydown', onKeyDown);
 					document.removeEventListener('visibilitychange', onVisibility);
 				};
@@ -1424,6 +1615,7 @@ window.__ModuleLoader__.load({
 			return h(
 				'div',
 				{
+					ref: dev.rootRef,
 					style: {
 						display: 'flex',
 						flexDirection: 'column',
@@ -1488,6 +1680,33 @@ window.__ModuleLoader__.load({
 							},
 							muted ? t('game.unmute') : t('game.mute'),
 						),
+						// Touch-only pause button: tablets/phones have no P
+						// key. Keyboard users keep the P shortcut as before.
+						dev.touchUI
+							? h(
+									'button',
+									{
+										type: 'button',
+										onClick: () => {
+											if (pauseToggleRef.current) {
+												pauseToggleRef.current();
+											}
+										},
+										style: {
+											border: '1px solid var(--dsw-alias-border-l1)',
+											background: 'transparent',
+											color: 'inherit',
+											borderRadius: 6,
+											padding: '2px 10px',
+											fontSize: 12,
+											cursor: 'pointer',
+											touchAction: 'manipulation',
+											whiteSpace: 'nowrap',
+										},
+									},
+									pausedUI ? t('game.resumeBtn') : t('game.pauseBtn'),
+								)
+							: null,
 					),
 				),
 				h(
@@ -1505,7 +1724,10 @@ window.__ModuleLoader__.load({
 							height: '100%',
 							display: 'block',
 							cursor: 'pointer',
-							touchAction: 'manipulation',
+							// 'none' keeps page scrolling / pinch-zoom from
+							// stealing swipe steering; taps still reach
+							// pointerdown. Mouse behavior is unaffected.
+							touchAction: 'none',
 						},
 					}),
 				),

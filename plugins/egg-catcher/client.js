@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'egg-catcher.panel';
     const PANEL_ID = 'egg-catcher';
@@ -19,26 +19,112 @@ window.__ModuleLoader__.load({
         'panel.label': 'Egg Catcher',
         title: 'Egg Catcher',
         controls: 'Move: arrows / A-D or mouse · Start: Enter',
+        controlsTouch: 'Drag to move · Tap to start',
         score: 'SCORE',
         lives: 'LIVES',
         level: 'LEVEL',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '接鸡蛋',
         title: '接鸡蛋',
         controls: '移动：方向键 / A-D 或鼠标 · 开始：回车键',
+        controlsTouch: '拖动移动 · 点击开始',
         score: '分数',
         lives: '生命',
         level: '关卡',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: the basket already follows pointer drags (mouse
+    // or touch) and taps start the game, so the only touch-specific
+    // pieces are the wording variants ("Drag to move · Tap to start"
+    // hint, "TAP TO START" prompt) on touch-capable devices.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation / pointer
+    // changes. Keyboard input is never gated.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -47,6 +133,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry: a 560x480 logical canvas. A 30px HUD strip sits
@@ -505,11 +593,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, HUD_H + 150);
       ctx.fillStyle = '#cfe0f5';
       ctx.font = '12px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 195);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        HUD_H + 195,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 250);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 250,
+        );
       }
     }
 
@@ -527,7 +623,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 235);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 235,
+        );
       }
     }
 
@@ -650,6 +750,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants only (drag /
+      // tap controls already work via pointer events).
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -782,6 +886,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -822,7 +927,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(

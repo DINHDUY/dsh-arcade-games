@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'sokoban.panel';
     const PANEL_ID = 'sokoban';
@@ -19,24 +19,28 @@ window.__ModuleLoader__.load({
         'panel.label': 'Sokoban',
         title: 'Sokoban',
         controls: 'Move: arrows / WASD · Undo: Z · Restart: R · Start: Enter',
+        controlsTouch: 'Swipe to move · Tap to start or continue',
         level: 'LEVEL',
         moves: 'MOVES',
         pushes: 'PUSHES',
         youWin: 'LEVEL COMPLETE',
         gameOver: 'ALL LEVELS COMPLETE',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '推箱子',
         title: '推箱子',
         controls: '移动：方向键 / WASD · 撤销：Z · 重玩：R · 开始：回车键',
+        controlsTouch: '滑动移动 · 点击开始或继续',
         level: '关卡',
         moves: '步数',
         pushes: '推动',
         youWin: '本关完成',
         gameOver: '全部通关',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
 
@@ -49,6 +53,94 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: the game was keyboard-only; the wave adds swipe
+    // gestures to step (dominant axis, min distance) and tap-to-
+    // start/continue on menu / win / complete screens (all pointer
+    // types — wave convention), plus wording variants. Multi-touch:
+    // the swipe slot is single, so a second finger's pointerdown is
+    // ignored while a swipe is pending (ownership gating) and the
+    // release is matched by pointerId. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. The logical canvas is 640x700 CSS px; a 36px HUD
@@ -574,11 +666,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), cx, H * 0.34);
       ctx.fillStyle = '#cdd6ea';
       ctx.font = '15px monospace';
-      ctx.fillText(tk('controls'), cx, H * 0.46);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), cx, H * 0.46);
       if (blink(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 17px monospace';
-        ctx.fillText(tk('pressStart'), cx, H * 0.58);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), cx, H * 0.58);
       }
     }
 
@@ -605,7 +697,7 @@ window.__ModuleLoader__.load({
       if (blink(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 17px monospace';
-        ctx.fillText(tk('pressStart'), cx, H * 0.62);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), cx, H * 0.62);
       }
     }
 
@@ -627,7 +719,7 @@ window.__ModuleLoader__.load({
       if (blink(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 17px monospace';
-        ctx.fillText(tk('pressStart'), cx, H * 0.59);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), cx, H * 0.59);
       }
     }
 
@@ -706,6 +798,9 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: swipe wording + tap-to-continue.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -809,12 +904,69 @@ window.__ModuleLoader__.load({
           applySize();
         }
         raf = requestAnimationFrame(loop);
+        // Map a pointer event to logical canvas coordinates.
+        const toLogical = (e) => {
+          const r = canvas.getBoundingClientRect();
+          return {
+            x: ((e.clientX - r.left) * W) / Math.max(1, r.width),
+            y: ((e.clientY - r.top) * H) / Math.max(1, r.height),
+          };
+        };
+
+        // Swipe-to-step: press records a start point, release steps in
+        // the dominant axis direction when the distance is >= SWIPE_MIN
+        // (a shorter gesture is a tap — ignored while playing). The
+        // slot is single and ownership-gated: extra fingers' pointerdown
+        // are ignored and releases are matched by pointerId.
+        const SWIPE_MIN = 24;
+        let swipe = null; // { x, y, pid }
+
+        const onPointerDown = (e) => {
+          e.preventDefault();
+          // Tap-to-start/continue on menu / win / complete screens
+          // (all pointer types — wave convention; keyboard-only before).
+          if (g.state === 'menu' || g.state === 'win' || g.state === 'complete') {
+            advance(g);
+            return;
+          }
+          if (g.state !== 'playing') return; // glow animation: ignore
+          if (swipe) return; // one swipe at a time
+          const p = toLogical(e);
+          swipe = { x: p.x, y: p.y, pid: e.pointerId };
+        };
+
+        const onPointerUp = (e) => {
+          if (!swipe || e.pointerId !== swipe.pid) return;
+          const p = toLogical(e);
+          const dx = p.x - swipe.x;
+          const dy = p.y - swipe.y;
+          swipe = null;
+          if (g.state !== 'playing') return;
+          if (Math.abs(dx) < SWIPE_MIN && Math.abs(dy) < SWIPE_MIN) return; // tap
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            tryMove(g, dx > 0 ? 1 : -1, 0);
+          } else {
+            tryMove(g, 0, dy > 0 ? 1 : -1);
+          }
+        };
+
+        const onPointerCancel = (e) => {
+          if (!swipe || e.pointerId !== swipe.pid) return;
+          swipe = null;
+        };
+
         window.addEventListener('keydown', onKeyDown);
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', onPointerCancel);
 
         return () => {
           cancelAnimationFrame(raf);
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
+          canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointerup', onPointerUp);
+          canvas.removeEventListener('pointercancel', onPointerCancel);
         };
       }, []);
 
@@ -861,7 +1013,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

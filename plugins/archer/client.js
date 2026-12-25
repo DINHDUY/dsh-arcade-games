@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'archer.panel';
     const PANEL_ID = 'archer';
@@ -19,27 +19,117 @@ window.__ModuleLoader__.load({
         'panel.label': 'Archer',
         title: 'Archer',
         controls: 'Hold pointer / Space to draw · Release to fire · Enter: start',
+        controlsTouch: 'Hold to draw · Release to fire · Tap to start',
         score: 'SCORE',
         arrows: 'ARROWS',
         wind: 'WIND',
         round: 'ROUND',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER OR SPACE TO START',
+        pressStartTouch: 'TAP TO START',
       },
       zh: {
         'panel.label': '弓箭手',
         title: '弓箭手',
         controls: '按住指针 / 空格键拉弓 · 松开放箭 · 回车：开始',
+        controlsTouch: '按住屏幕拉弓 · 松开放箭 · 点击开始',
         score: '分数',
         arrows: '箭数',
         wind: '风力',
         round: '回合',
         gameOver: '游戏结束',
         pressStart: '按回车或空格键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: drawing / firing already follow pointer events
+    // (hold to draw, release to fire; touchAction none pre-existing).
+    // The wave adds (a) tap-to-start on menu / round summary /
+    // game-over (previously only Enter / Space started, leaving
+    // touch-only users stuck), (b) per-pointerId aim tracking so
+    // extra fingers cannot hijack the bow or release a shot, and
+    // (c) touch wording variants. Keyboard input (Space draw,
+    // Enter/Space start) is never gated. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -48,6 +138,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // World geometry and physics constants. Logical canvas 640x480 with a
@@ -545,11 +637,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 170);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '12px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, 215);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        215,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 275);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          275,
+        );
       }
     }
 
@@ -569,7 +669,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 290);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          290,
+        );
       }
     }
 
@@ -590,7 +694,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 280);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          280,
+        );
       }
     }
 
@@ -666,6 +774,10 @@ window.__ModuleLoader__.load({
     function ArcherGame({ t }) {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-to-start + wording
+      // variants. Measures through wrapRef (the root element).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -709,13 +821,24 @@ window.__ModuleLoader__.load({
           };
         };
 
+        // Per-pointerId aim tracking: one finger draws the bow;
+        // extra touches must not hijack aim or release the shot.
+        let aimPointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
+          if (aimPointerId !== null) return;
+          if (g.state !== 'playing') {
+            // Touch: tapping starts from the menu / round summary /
+            // game-over screens (Enter / Space still work anywhere).
+            g.pressed = true;
+            return;
+          }
           try {
             canvas.setPointerCapture(e.pointerId);
           } catch {
             // capture is best-effort
           }
+          aimPointerId = e.pointerId;
           const p = toLocal(e);
           g.pointer.x = p.x;
           g.pointer.y = p.y;
@@ -724,6 +847,7 @@ window.__ModuleLoader__.load({
         };
         const onPointerMove = (e) => {
           e.preventDefault();
+          if (aimPointerId === null || e.pointerId !== aimPointerId) return;
           const p = toLocal(e);
           g.pointer.x = p.x;
           g.pointer.y = p.y;
@@ -731,9 +855,12 @@ window.__ModuleLoader__.load({
         };
         const onPointerUp = (e) => {
           e.preventDefault();
+          if (aimPointerId === null || e.pointerId !== aimPointerId) return;
           g.pointerHeld = false;
+          aimPointerId = null;
         };
-        const onPointerLeave = () => {
+        const onPointerLeave = (e) => {
+          if (aimPointerId !== null && e.pointerId !== aimPointerId) return;
           g.pointer.active = false;
         };
 

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'gomoku.panel';
     const PANEL_ID = 'gomoku';
@@ -21,22 +21,26 @@ window.__ModuleLoader__.load({
         title: 'Gomoku',
         controls:
           'Move: arrows / mouse · Place: Space / Enter / click · Restart: R',
+        controlsTouch: 'Place: tap the board · Start: tap',
         yourTurn: 'YOUR TURN',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         draw: 'DRAW',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '五子棋',
         title: '五子棋',
         controls: '移动：方向键 / 鼠标 · 落子：空格 / 回车 / 点击 · 重开：R',
+        controlsTouch: '落子：点按棋盘 · 开始：点击',
         yourTurn: '轮到你了',
         youWin: '你赢了',
         gameOver: '游戏结束',
         draw: '平局',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -49,6 +53,92 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: board placement already took pointer taps and is
+    // turn-gated (first tap places, later taps in the same tick hit
+    // the AI-turn guard — natively multi-touch safe). The wave adds
+    // tap-to-start on menu / tap-to-restart on game-over (all pointer
+    // types — wave convention; keyboard-only before) plus wording
+    // variants. Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants
@@ -467,11 +557,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, 240);
         ctx.fillStyle = '#9fb3d1';
         ctx.font = `12px ${FONT}`;
-        ctx.fillText(tk('controls'), W / 2, 300);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 300);
         if (blink) {
           ctx.fillStyle = '#7ee08a';
           ctx.font = `bold 14px ${FONT}`;
-          ctx.fillText(tk('pressStart'), W / 2, 380);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 380);
         }
       } else if (g.state === 'over') {
         ctx.fillStyle = 'rgba(6, 8, 14, 0.72)';
@@ -494,7 +584,7 @@ window.__ModuleLoader__.load({
         if (blink) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = `bold 14px ${FONT}`;
-          ctx.fillText(tk('pressStart'), W / 2, 380);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 380);
         }
       }
       ctx.restore();
@@ -578,6 +668,9 @@ window.__ModuleLoader__.load({
     function GomokuGame(props) {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-to-start wording.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -633,6 +726,13 @@ window.__ModuleLoader__.load({
 
         function onPointerDown(e) {
           e.preventDefault();
+          // Tap-to-start (menu) / tap-to-restart (game over) — all
+          // pointer types, wave convention (keyboard-only before).
+          // Reuses the keyboard confirm path (pressed.enter).
+          if (g.state === 'menu' || g.state === 'over') {
+            g.pressed.enter = true;
+            return;
+          }
           const cell = nearestCell(toLogical(e));
           if (cell) playerMove(g, cell.x, cell.y);
         }
@@ -746,7 +846,7 @@ window.__ModuleLoader__.load({
                   textOverflow: 'ellipsis',
                 },
               },
-              t('controls'),
+              touchUIFlag ? tk('controlsTouch') : tk('controls'),
             ),
           ],
         ),

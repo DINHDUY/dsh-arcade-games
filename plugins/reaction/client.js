@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'reaction.panel';
     const PANEL_ID = 'reaction';
@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Reaction Time',
         title: 'Reaction Time',
         controls: 'Click / Space: react · R: restart',
+        controlsTouch: 'Tap / Space: react · R: restart',
         wait: 'WAIT…',
         now: 'TAP NOW!',
         tooSoon: 'TOO SOON!',
@@ -27,12 +28,14 @@ window.__ModuleLoader__.load({
         score: 'AVG',
         youWin: 'SHARP!',
         pressStart: 'CLICK OR PRESS SPACE TO START',
+        pressStartTouch: 'TAP OR PRESS SPACE TO START',
       },
 
       zh: {
         'panel.label': '反应测试',
         title: '反应测试',
         controls: '点击 / 空格：作出反应 · R：重新开始',
+        controlsTouch: '点按 / 空格：作出反应 · R：重新开始',
         wait: '等待…',
         now: '快！点它！',
         tooSoon: '太早了！',
@@ -40,6 +43,7 @@ window.__ModuleLoader__.load({
         score: '平均',
         youWin: '反应惊人！',
         pressStart: '点击或按空格开始',
+        pressStartTouch: '点按或按空格开始',
       },
     };
 
@@ -52,6 +56,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: react taps (start / react / restart all flow
+    // through handleAction) already existed; the wave adds wording
+    // variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Geometry and tuning. The logical canvas is 640x520; the panel
@@ -288,7 +376,7 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title').toUpperCase(), CX, CY - 90);
         ctx.fillStyle = '#9fb3d1';
         ctx.font = '13px system-ui, sans-serif';
-        ctx.fillText(tk('controls'), CX, CY - 40);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), CX, CY - 40);
       } else {
         const win = kind === 'youWin';
         ctx.fillStyle = win ? COL_GOOD : COL_BAD;
@@ -307,7 +395,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), CX, CY + 60);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, CY + 60);
       }
     }
 
@@ -384,6 +472,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. React taps
+      // (start / react / restart all flow through handleAction)
+      // already existed; only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -550,7 +643,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

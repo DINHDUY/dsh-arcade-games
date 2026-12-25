@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'bubble-shooter.panel';
     const PANEL_ID = 'bubble-shooter';
@@ -25,6 +25,7 @@ window.__ModuleLoader__.load({
         level: 'LEVEL',
         gameOver: 'GAME OVER',
         pressStart: 'CLICK TO START',
+        pressStartTouch: 'TAP TO START',
         youWin: 'LEVEL CLEAR!',
       },
 
@@ -37,11 +38,94 @@ window.__ModuleLoader__.load({
         level: '关卡',
         gameOver: '游戏结束',
         pressStart: '点击开始',
+        pressStartTouch: '点按开始',
         youWin: '过关！',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: this game is pointer-native already (aim follows
+    // pointermove, fire/start follow pointerdown, touchAction: none),
+    // so the only touch-specific piece is the menu / game-over
+    // wording: "TAP TO START" instead of "CLICK TO START" on
+    // touch-capable devices. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes. Mouse behavior is unchanged.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -50,6 +134,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants
@@ -563,7 +649,11 @@ window.__ModuleLoader__.load({
         if ((g.frame >> 4) % 2 === 0) {
           ctx.fillStyle = '#7fd4ff';
           ctx.font = 'bold 16px system-ui, sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 30);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 30,
+          );
         }
       } else if (g.state === 'gameover') {
         ctx.fillStyle = '#ff5560';
@@ -575,7 +665,11 @@ window.__ModuleLoader__.load({
         if ((g.frame >> 4) % 2 === 0) {
           ctx.fillStyle = '#7fd4ff';
           ctx.font = 'bold 14px system-ui, sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 44);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 44,
+          );
         }
       } else if (g.state === 'levelclear') {
         ctx.fillStyle = '#7dffa5';
@@ -650,6 +744,9 @@ window.__ModuleLoader__.load({
     function BubbleShooterGame(props) {
       const t = (props && props.t) || ((key) => key);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: touch-friendly start wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -737,6 +834,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',

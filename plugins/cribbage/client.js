@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'cribbage.panel';
     const PANEL_ID = 'cribbage';
@@ -21,20 +21,24 @@ window.__ModuleLoader__.load({
         'panel.label': 'Cribbage',
         title: 'Cribbage',
         controls: 'Click cards to select · Space or ▶ to play · G to go · R to restart',
+        controlsTouch: 'Tap cards to select · Tap ▶ to play · Tap ■ to go · Tap to restart',
         score: 'SCORE',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS SPACE TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '克里比奇',
         title: '克里比奇',
         controls: '点击选牌 · 空格或 ▶ 出牌 · G 过牌 · R 重新开始',
+        controlsTouch: '点按选牌 · 点按 ▶ 出牌 · 点按 ■ 过牌 · 点击重开',
         score: '得分',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按空格键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -47,6 +51,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: card-select taps, the ▶/■ button taps and
+    // menu/over taps (start/restart) already existed; the wave adds
+    // wording variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry: one fixed 900x620 logical canvas, letterboxed into
@@ -586,11 +674,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 220);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '14px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, 290);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 290);
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 16px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 360);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 360);
       }
     }
 
@@ -637,7 +725,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd98a';
         ctx.font = 'bold 15px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 360);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 360);
       }
     }
 
@@ -770,6 +858,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Card-select,
+      // ▶/■ button and menu/over taps already existed; only wording
+      // changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -910,7 +1003,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

@@ -1,0 +1,6 @@
+- insert:
+    - id: qmon-monitor
+      name: '@local/qmon-monitor'
+      config:
+        tickMs: 3000
+        sampleData: true

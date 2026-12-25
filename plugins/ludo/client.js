@@ -3,16 +3,100 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
     const NS = 'ludo.panel';
     const PANEL_ID = 'ludo';
 
     const DICTS = {
-      en: { 'panel.label': 'Ludo', 'title': 'Ludo', 'controls': 'Space roll · 1-4 pick token · R restart', 'roll': 'ROLL', 'home': 'Home', 'turn': 'Your turn', 'youWin': 'You Win!', 'gameOver': 'Game Over', 'pressStart': 'Press Enter or click to start' },
-      zh: { 'panel.label': '飞行棋', 'title': '飞行棋', 'controls': '空格掷骰 · 1-4 选棋 · R 重开', 'roll': '掷骰', 'home': '终点', 'turn': '你的回合', 'youWin': '你赢了！', 'gameOver': '游戏结束', 'pressStart': '按回车或点击开始' }
+      en: { 'panel.label': 'Ludo', 'title': 'Ludo', 'controls': 'Space roll · 1-4 pick token · R restart', 'controlsTouch': 'Tap ROLL to roll · Tap a token to move · Tap to restart', 'roll': 'ROLL', 'home': 'Home', 'turn': 'Your turn', 'youWin': 'You Win!', 'gameOver': 'Game Over', 'pressStart': 'Press Enter or click to start', 'pressStartTouch': 'TAP TO START' },
+      zh: { 'panel.label': '飞行棋', 'title': '飞行棋', 'controls': '空格掷骰 · 1-4 选棋 · R 重开', 'controlsTouch': '点按掷骰 · 点按棋子移动 · 点击重开', 'roll': '掷骰', 'home': '终点', 'turn': '你的回合', 'youWin': '你赢了！', 'gameOver': '游戏结束', 'pressStart': '按回车或点击开始', 'pressStartTouch': '点击开始' }
     };
     let T = (key) => key;
     function tk(key) { try { return T(key); } catch { return key; } }
+
+    // ------------------------------------------------------------------
+    // Touch support: ROLL-button taps, movable-token taps and
+    // menu/over taps (start/restart) already existed; the wave adds
+    // wording variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- geometry constants (720x640 logical board) ----
     const W = 720, H = 640, CX = 360, CY = 320;
@@ -334,7 +418,7 @@ window.__ModuleLoader__.load({
         const a = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now / 300));
         ctx.fillStyle = 'rgba(148,163,184,' + a.toFixed(3) + ')';
         ctx.font = '400 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), CX, CY + 56);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, CY + 56);
       }
     }
 
@@ -353,6 +437,11 @@ window.__ModuleLoader__.load({
     function LudoGame(props) {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. ROLL-button
+      // taps, movable-token taps and menu/over taps (start/restart)
+      // already existed; only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
       useEffect(() => {
         const canvas = canvasRef.current, wrap = wrapRef.current;
         const ctx = canvas.getContext('2d');
@@ -467,7 +556,7 @@ window.__ModuleLoader__.load({
       return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)' } },
         h('div', { style: { padding: '10px 16px', display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-1)' } },
           h('span', { style: { fontWeight: 700, fontSize: 15 } }, tk('panel.label')),
-          h('span', { style: { marginLeft: 'auto', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, tk('controls'))),
+          h('span', { style: { marginLeft: 'auto', fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, touchUIFlag ? tk('controlsTouch') : tk('controls'))),
         h('div', { ref: wrapRef, style: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: 8 } },
           h('canvas', { ref: canvasRef, role: 'img', 'aria-label': tk('title') })));
     }

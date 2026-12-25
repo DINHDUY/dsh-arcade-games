@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'simon.panel';
     const PANEL_ID = 'simon';
@@ -20,26 +20,115 @@ window.__ModuleLoader__.load({
         'panel.label': 'Simon',
         title: 'Simon',
         controls: 'Repeat the sequence: click a pad or press 1-4 / arrows · Enter starts',
+        controlsTouch: 'Repeat the sequence: tap a pad · Tap to start',
         level: 'ROUND',
         best: 'BEST',
         youWin: 'ROUND CLEAR',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '记忆光谱',
         title: '记忆光谱',
         controls: '重复序列：点击方块或按 1-4 / 方向键 · 回车开始',
+        controlsTouch: '重复序列：点按方块 · 点击开始',
         level: '回合',
         best: '最佳',
         youWin: '回合完成',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: pads already respond to pointer taps, and the
+    // wave makes simultaneous multi-touch safe — pad presses go
+    // through a queue (wantPads) instead of a single overwritten
+    // slot, so two fingers tapping in the same tick both register
+    // in tap order (previously the first tap was dropped, which
+    // could turn a correct fast double-tap into a false game
+    // over). Wording variants for touch UI. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -48,6 +137,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Logical canvas size: 640x700 with a HUD strip on top.
     const W = 640;
@@ -100,7 +191,8 @@ window.__ModuleLoader__.load({
         entered: 0, // steps entered so far this round
         clearT: 0, // ms elapsed in the round-clear pulse
         wantStart: false, // queued start/restart request
-        wantPad: -1, // queued pad press
+        wantPads: [], // queued pad presses (drained in order; safe for
+        // simultaneous multi-touch taps)
       };
     }
 
@@ -162,10 +254,8 @@ window.__ModuleLoader__.load({
         g.wantStart = false;
         if (g.state === 'menu' || g.state === 'gameover') startGame(g);
       }
-      if (g.wantPad >= 0) {
-        const p = g.wantPad;
-        g.wantPad = -1;
-        handlePress(g, p);
+      while (g.wantPads.length) {
+        handlePress(g, g.wantPads.shift());
       }
       if (g.state === 'show') {
         const t = timing(g.round);
@@ -348,11 +438,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), CX, CY - 150);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '12px ' + MONO;
-      ctx.fillText(tk('controls'), CX, CY - 100);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), CX, CY - 100);
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px ' + MONO;
-        ctx.fillText(tk('pressStart'), CX, CY + 150);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, CY + 150);
       }
       ctx.restore();
     }
@@ -374,7 +464,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8fd0ff';
         ctx.font = 'bold 13px ' + MONO;
-        ctx.fillText(tk('pressStart'), CX, CY + 60);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, CY + 60);
       }
       ctx.restore();
     }
@@ -466,6 +556,10 @@ window.__ModuleLoader__.load({
     function SimonGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: wording variants + the
+      // multi-touch press queue.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -521,7 +615,7 @@ window.__ModuleLoader__.load({
           e.preventDefault();
           if (e.repeat) return;
           if (e.code === 'Enter' || e.code === 'Space') g.wantStart = true;
-          else g.wantPad = KEY_PADS[e.code];
+          else g.wantPads.push(KEY_PADS[e.code]);
         };
 
         // Pointer: tap/click a pad to press it; tap anywhere on the
@@ -537,7 +631,7 @@ window.__ModuleLoader__.load({
             return;
           }
           const p = padAt(lx, ly);
-          if (p >= 0) g.wantPad = p;
+          if (p >= 0) g.wantPads.push(p);
         };
 
         // Fixed 60Hz simulation with an accumulator; rendering happens
@@ -624,7 +718,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

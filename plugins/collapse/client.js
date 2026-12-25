@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'collapse.panel';
     const PANEL_ID = 'collapse';
@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
         title: 'Collapse',
         controls:
           'Click: clear group · Arrows: move · Space/Enter: clear · R: new board',
+        controlsTouch: 'Tap: clear group · Arrows: move · Space/Enter: clear · R: new board',
         score: 'SCORE',
         best: 'BEST',
         groups: 'GROUPS',
@@ -27,12 +28,14 @@ window.__ModuleLoader__.load({
         cleared: 'BOARD CLEARED +2000',
         gameOver: 'NO MOVES LEFT',
         pressStart: 'PRESS ENTER FOR A NEW BOARD',
+        pressStartTouch: 'TAP FOR A NEW BOARD',
       },
 
       zh: {
         'panel.label': '爆破方块',
         title: '爆破方块',
         controls: '点击：消除同色组 · 方向键：移动 · 空格/回车：消除 · R：新棋盘',
+        controlsTouch: '点按：消除同色组 · 方向键：移动 · 空格/回车：消除 · R：新棋盘',
         score: '分数',
         best: '最高分',
         groups: '组数',
@@ -40,8 +43,91 @@ window.__ModuleLoader__.load({
         cleared: '清空棋盘 +2000',
         gameOver: '无可消除',
         pressStart: '按回车键开始新棋盘',
+        pressStartTouch: '点击开始新棋盘',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: tap-to-clear groups and tap-anywhere restart
+    // are pointer-native, and each tap is an independent action
+    // (phase-gated), so multi-touch needs no ownership changes.
+    // The wave adds wording variants only. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Locale translate; bound in apply(). Falls back to the key itself.
     let T = (key) => key;
@@ -52,6 +138,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry / palette constants.
@@ -609,7 +697,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), cx, H / 2 - 70);
         ctx.font = '12px "Courier New", Courier, monospace';
         ctx.fillStyle = '#9fb3d1';
-        ctx.fillText(tk('controls'), cx, H / 2 - 20);
+        ctx.fillText(
+          touchUIFlag ? tk('controlsTouch') : tk('controls'),
+          cx,
+          H / 2 - 20,
+        );
       } else if (g.state === 'win') {
         ctx.font = 'bold 30px "Courier New", Courier, monospace';
         ctx.fillStyle = '#3ddc68';
@@ -650,7 +742,11 @@ window.__ModuleLoader__.load({
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#8bff5e';
-        ctx.fillText(tk('pressStart'), cx, H / 2 + 72);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          cx,
+          H / 2 + 72,
+        );
       }
       ctx.restore();
     }
@@ -749,6 +845,10 @@ window.__ModuleLoader__.load({
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
       const gameRef = useRef(null);
+      // Touch device auto-detection: wording variants only (input
+      // model is already tap-native and phase-gated).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
       if (!gameRef.current) gameRef.current = createGame();
 
       useEffect(() => {
@@ -924,7 +1024,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         // Canvas area.

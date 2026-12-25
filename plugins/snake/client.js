@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'snake.panel';
     const PANEL_ID = 'snake';
@@ -19,6 +19,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snake',
         title: 'Snake',
         controls: 'Move: arrows / WASD · Start: Enter',
+        controlsTouch: 'Move: D-pad · Start: tap',
+        pressStartTouch: 'TAP TO START',
+        playAgainTouch: 'TAP TO PLAY AGAIN',
+        startBtn: 'START',
         score: 'SCORE',
         highScore: 'HIGH',
         level: 'LV',
@@ -31,6 +35,10 @@ window.__ModuleLoader__.load({
         'panel.label': '贪吃蛇',
         title: '贪吃蛇',
         controls: '移动：方向键 / WASD · 开始：回车键',
+        controlsTouch: '移动：方向按钮 · 开始：点击',
+        pressStartTouch: '点击开始',
+        playAgainTouch: '点击再来一局',
+        startBtn: '开始',
         score: '分数',
         highScore: '最高分',
         level: '关卡',
@@ -43,6 +51,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'スネーク',
         title: 'スネーク',
         controls: '移動：矢印キー / WASD ・ スタート：Enter',
+        controlsTouch: '移動：十字ボタン · スタート：タップ',
+        pressStartTouch: 'タップでスタート',
+        playAgainTouch: 'タップでもう一度プレイ',
+        startBtn: 'スタート',
         score: 'スコア',
         highScore: 'ハイスコア',
         level: 'レベル',
@@ -55,6 +67,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snake',
         title: 'Snake',
         controls: 'Mover: flechas / WASD · Empezar: Intro',
+        controlsTouch: 'Mover: cruceta · Empezar: toque',
+        pressStartTouch: 'TOCA PARA EMPEZAR',
+        playAgainTouch: 'TOCA PARA JUGAR DE NUEVO',
+        startBtn: 'EMPEZAR',
         score: 'PUNTOS',
         highScore: 'RÉCORD',
         level: 'NIV',
@@ -67,6 +83,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snake',
         title: 'Snake',
         controls: 'Déplacer : flèches / WASD · Commencer : Entrée',
+        controlsTouch: 'Bouger : croix directionnelle · Démarrer : appui',
+        pressStartTouch: 'APPUYEZ POUR COMMENCER',
+        playAgainTouch: 'APPUYEZ POUR REJOUER',
+        startBtn: 'DÉMARRER',
         score: 'SCORE',
         highScore: 'RECORD',
         level: 'NIV',
@@ -79,6 +99,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snake',
         title: 'Snake',
         controls: 'Steuern: Pfeiltasten / WASD · Start: Enter',
+        controlsTouch: 'Bewegen: D-Pad · Start: Tippen',
+        pressStartTouch: 'Zum Starten tippen',
+        playAgainTouch: 'Zum Neustart tippen',
+        startBtn: 'START',
         score: 'PUNKTE',
         highScore: 'REKORD',
         level: 'LEVEL',
@@ -91,6 +115,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Змейка',
         title: 'Змейка',
         controls: 'Движение: стрелки / WASD · Старт: Enter',
+        controlsTouch: 'Движение: D-pad · Старт: касание',
+        pressStartTouch: 'КОСНИТЕСЬ, ЧТОБЫ НАЧАТЬ',
+        playAgainTouch: 'КОСНИТЕСЬ, ЧТОБЫ СЫГРАТЬ СНОВА',
+        startBtn: 'СТАРТ',
         score: 'ОЧКИ',
         highScore: 'РЕКОРД',
         level: 'УР.',
@@ -103,6 +131,10 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snake',
         title: 'Snake',
         controls: 'Mover: setas / WASD · Iniciar: Enter',
+        controlsTouch: 'Mover: D-pad · Iniciar: toque',
+        pressStartTouch: 'TOQUE PARA COMEÇAR',
+        playAgainTouch: 'TOQUE PARA JOGAR DE NOVO',
+        startBtn: 'INICIAR',
         score: 'PONTOS',
         highScore: 'RECORDE',
         level: 'NV',
@@ -113,6 +145,86 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect touch devices (phones / tablets). On
+    // touch devices an on-screen D-pad + START control bar appears and
+    // hints switch to tap wording; keyboard input (arrows / WASD /
+    // Enter) always stays active. Re-checks on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -121,6 +233,9 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active; read by the
+    // draw functions to pick tap wording for hints.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. A 20x20 grid of 22px cells gives a 440x440
@@ -403,11 +518,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, HUD_H + 140);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '11px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 185);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        HUD_H + 185,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 245);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 245,
+        );
       }
     }
 
@@ -435,7 +558,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('playAgain'), W / 2, HUD_H + 250);
+        ctx.fillText(
+          touchUIFlag ? tk('playAgainTouch') : tk('playAgain'),
+          W / 2,
+          HUD_H + 250,
+        );
       }
     }
 
@@ -511,6 +638,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection + bridge so the touch-only control
+      // bar can reach the game object.
+      const dev = useDeviceInfo();
+      const gameRef = useRef(null);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -519,6 +651,7 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -610,9 +743,45 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      // --- touch-only on-screen controls ---------------------------------
+      // D-pad taps queue one direction each (same queue the keyboard
+      // uses, up to 3 buffered turns); START / canvas tap act like the
+      // Enter key. Each button handles its own pointer event, so
+      // steering with one finger and tapping START with another works.
+      const dirBtn = (label, dx, dy) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-label': label,
+            onPointerDown: (e) => {
+              e.preventDefault();
+              const g = gameRef.current;
+              if (g) queueDirection(g, { x: dx, y: dy });
+            },
+            style: ctlBtnStyle,
+          },
+          label,
+        );
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
+
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -653,7 +822,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            t(dev.touchUI ? 'controlsTouch' : 'controls'),
           ),
         ),
         h(
@@ -675,14 +844,71 @@ window.__ModuleLoader__.load({
             ref: canvasRef,
             role: 'img',
             'aria-label': t('title'),
+            // Touch-only: tapping the canvas acts like Enter.
+            onPointerDown: dev.touchUI
+              ? (e) => {
+                  e.preventDefault();
+                  const g = gameRef.current;
+                  if (g) g.pressed.enter = true;
+                }
+              : undefined,
             style: {
               display: 'block',
               background: '#000',
               borderRadius: 4,
               imageRendering: 'pixelated',
+              // Keep page gestures from stealing taps on the game surface.
+              touchAction: 'none',
             },
           }),
         ),
+        // Touch-only control bar: D-pad + START. Hidden on desktop
+        // (arrows / WASD / Enter remain the only inputs there).
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                dirBtn('◀', -1, 0),
+                dirBtn('▲', 0, -1),
+                dirBtn('▼', 0, 1),
+                dirBtn('▶', 1, 0),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('startBtn'),
+                    onPointerDown: (e) => {
+                      e.preventDefault();
+                      const g = gameRef.current;
+                      if (g) g.pressed.enter = true;
+                    },
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('startBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

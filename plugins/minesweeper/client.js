@@ -32,6 +32,8 @@ window.__ModuleLoader__.load({
         title: 'Minesweeper',
         controls:
           'Left-click: reveal · Right-click: flag · Click a revealed number to chord · R: new game',
+        controlsTouch: 'Tap: reveal · Hold: flag · Tap a revealed number to chord · Face: new game',
+        playAgainTouch: 'Tap the face to play again',
         mines: 'MINES',
         time: 'TIME',
         won: 'YOU WIN!',
@@ -48,6 +50,8 @@ window.__ModuleLoader__.load({
         title: '扫雷',
         controls:
           '左键：翻开 · 右键：插旗 · 点击已翻开的数字可快速翻开周围 · R：新游戏',
+        controlsTouch: '点按：翻开 · 长按：插旗 · 点按已翻开的数字可快速翻开周围 · 笑脸：新游戏',
+        playAgainTouch: '点击笑脸再来一局',
         mines: '地雷',
         time: '时间',
         won: '你赢了！',
@@ -64,6 +68,8 @@ window.__ModuleLoader__.load({
         title: 'マインスイーパー',
         controls:
           '左クリック：開ける ・ 右クリック：旗 ・ 開いた数字のクリックで周囲を一括開け ・ R：新しいゲーム',
+        controlsTouch: 'タップ：開く · 長押し：旗 · 開いた数字をタップで周囲を開放 · 顔：新しいゲーム',
+        playAgainTouch: '顔をタップしてもう一度プレイ',
         mines: '地雷',
         time: 'タイム',
         won: '勝利！',
@@ -80,6 +86,8 @@ window.__ModuleLoader__.load({
         title: 'Buscaminas',
         controls:
           'Clic izquierdo: revelar · Clic derecho: bandera · Clic en un número revelado: revelación rápida · R: nueva partida',
+        controlsTouch: 'Toque: revelar · Mantén: bandera · Toca un número revelado para despejar · Cara: nueva partida',
+        playAgainTouch: 'Toca la cara para volver a jugar',
         mines: 'MINAS',
         time: 'TIEMPO',
         won: '¡HAS GANADO!',
@@ -96,6 +104,8 @@ window.__ModuleLoader__.load({
         title: 'Démineur',
         controls:
           'Clic gauche : révéler · Clic droit : drapeau · Clic sur un chiffre révélé : révélation rapide · R : nouvelle partie',
+        controlsTouch: 'Appui : révéler · Appui long : drapeau · Appuyez sur un chiffre révélé pour despeiner · Visage : nouvelle partie',
+        playAgainTouch: 'Appuyez sur le visage pour rejouer',
         mines: 'MINES',
         time: 'TEMPS',
         won: 'VOUS AVEZ GAGNÉ !',
@@ -113,6 +123,8 @@ window.__ModuleLoader__.load({
         title: 'Minesweeper',
         controls:
           'Linksklick: aufdecken · Rechtsklick: Flagge · Klick auf eine aufgedeckte Zahl: Schnellauflösung · R: neues Spiel',
+        controlsTouch: 'Tippen: aufdecken · Halten: Flagge · Tippen auf eine aufgedeckte Zahl: Schnellauflösung · Gesicht: neues Spiel',
+        playAgainTouch: 'Tippe auf das Gesicht für eine neue Runde',
         mines: 'MINEN',
         time: 'ZEIT',
         won: 'DU HAST GEWONNEN!',
@@ -130,6 +142,8 @@ window.__ModuleLoader__.load({
         title: 'Сапёр',
         controls:
           'ЛКМ: открыть · ПКМ: флаг · Клик по открытой цифре: быстрое открытие соседей · R: новая игра',
+        controlsTouch: 'Касание: открыть · Удержание: флаг · Касание открытой цифры — быстрое открытие · Смайлик: новая игра',
+        playAgainTouch: 'Коснитесь смайлика, чтобы сыграть снова',
         mines: 'МИНЫ',
         time: 'ВРЕМЯ',
         won: 'ПОБЕДА!',
@@ -147,6 +161,8 @@ window.__ModuleLoader__.load({
         title: 'Campo Minado',
         controls:
           'Clique esquerdo: revelar · Clique direito: bandeira · Clique num número revelado: revelação rápida · R: novo jogo',
+        controlsTouch: 'Toque: revelar · Segure: bandeira · Toque em um número revelado para limpar · Cara: novo jogo',
+        playAgainTouch: 'Toque na cara para jogar de novo',
         mines: 'MINAS',
         time: 'TEMPO',
         won: 'VOCÊ VENCEU!',
@@ -160,9 +176,93 @@ window.__ModuleLoader__.load({
       },
     };
 
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect touch devices (phones / tablets). On
+    // touch devices a tap reveals, a long-press flags (right-click has
+    // no touch equivalent), and hints switch to tap/hold wording. The
+    // face button, difficulty buttons and the R key keep working.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     // Filled in by apply() once the locale service is available.
     let T = (key) => DICTS.en[key] || key;
     const tk = (key) => T(key);
+    // Set by the component render when touch UI is active; read by the
+    // draw functions to pick tap/hold wording for hints. (Declared
+    // outside the pure-rules logic block below.)
+    let touchUIFlag = false;
 
     // == LOGIC START (pure game rules; no DOM access — the Node test
     // extracts this block) ==
@@ -559,7 +659,7 @@ window.__ModuleLoader__.load({
       const s = view.state;
       const won = s.phase === 'won';
       const main = won ? tk('won') : tk('lost');
-      const sub = tk('playAgain');
+      const sub = touchUIFlag ? tk('playAgainTouch') : tk('playAgain');
       ctx.font = '700 20px "Segoe UI", system-ui, sans-serif';
       const wMain = ctx.measureText(main).width;
       ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
@@ -697,6 +797,10 @@ window.__ModuleLoader__.load({
       const canvasRef = useRef(null);
       const apiRef = useRef(null);
       const [level, setLevel] = useState(DEFAULT_LEVEL);
+      // Touch device auto-detection: switches hint wording and enables
+      // the long-press-to-flag gesture inside the canvas effect.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -774,6 +878,30 @@ window.__ModuleLoader__.load({
           return { r, c };
         }
 
+        // Touch input: tap reveals (like left-click), hold flags (right
+        // click has no touch equivalent). Each pointer gets its own
+        // press entry so several fingers can hold different cells at
+        // the same time; moving past MOVE_TOL cancels the press (drag =
+        // hover only). Mouse input keeps its immediate pointerdown
+        // behavior untouched.
+        const HOLD_MS = 450;
+        const MOVE_TOL = 12;
+        const touchPresses = new Map();
+
+        const doRevealOrChord = (s, pos) => {
+          const cell = cellAt(s, pos.r, pos.c);
+          if (cell && cell.revealed) chord(s, pos.r, pos.c);
+          else reveal(s, pos.r, pos.c);
+        };
+
+        const clearTouchPress = (pointerId) => {
+          const entry = touchPresses.get(pointerId);
+          if (entry) {
+            clearTimeout(entry.timer);
+            touchPresses.delete(pointerId);
+          }
+        };
+
         const onPointerDown = (e) => {
           const { x, y } = toLogical(e);
           const fr = faceRect(geomNow);
@@ -786,24 +914,69 @@ window.__ModuleLoader__.load({
           const s = view.state;
           if (e.button === 2) {
             toggleFlag(s, pos.r, pos.c);
-          } else if (e.button === 0) {
-            const cell = cellAt(s, pos.r, pos.c);
-            if (cell && cell.revealed) chord(s, pos.r, pos.c);
-            else reveal(s, pos.r, pos.c);
-          } else {
+            syncClock();
             return;
           }
+          if (e.button !== 0) return;
+          if (e.pointerType === 'touch') {
+            // Deferred tap: a quick release reveals, a hold flags.
+            const entry = { r: pos.r, c: pos.c, x, y, timer: 0 };
+            entry.timer = setTimeout(() => {
+              touchPresses.delete(e.pointerId);
+              // Read state fresh: newGame (face / R) may have replaced it.
+              const cur = view.state;
+              const cell = cellAt(cur, entry.r, entry.c);
+              if (cell && !cell.revealed) {
+                toggleFlag(cur, entry.r, entry.c);
+                syncClock();
+              }
+            }, HOLD_MS);
+            touchPresses.set(e.pointerId, entry);
+            return;
+          }
+          doRevealOrChord(s, pos);
           syncClock();
         };
 
         const onContextMenu = (e) => e.preventDefault();
 
+        const onPointerUpTouch = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (!entry) return;
+          clearTimeout(entry.timer);
+          touchPresses.delete(e.pointerId);
+          const { x, y } = toLogical(e);
+          if (
+            Math.abs(x - entry.x) > MOVE_TOL ||
+            Math.abs(y - entry.y) > MOVE_TOL
+          ) {
+            return; // dragged away; hover only, no cell action
+          }
+          const s = view.state;
+          doRevealOrChord(s, { r: entry.r, c: entry.c });
+          syncClock();
+        };
+
+        const onPointerCancelTouch = (e) => {
+          clearTouchPress(e.pointerId);
+        };
+
         const onPointerMove = (e) => {
           const { x, y } = toLogical(e);
           view.hover = cellFromPoint(x, y);
+          const entry = touchPresses.get(e.pointerId);
+          if (
+            entry &&
+            (Math.abs(x - entry.x) > MOVE_TOL ||
+              Math.abs(y - entry.y) > MOVE_TOL)
+          ) {
+            clearTimeout(entry.timer);
+            touchPresses.delete(e.pointerId);
+          }
         };
-        const onPointerLeave = () => {
+        const onPointerLeave = (e) => {
           view.hover = null;
+          clearTouchPress(e.pointerId);
         };
 
         // Keyboard: R starts a fresh game at the current difficulty.
@@ -835,6 +1008,8 @@ window.__ModuleLoader__.load({
         raf = requestAnimationFrame(loop);
 
         canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointerup', onPointerUpTouch);
+        canvas.addEventListener('pointercancel', onPointerCancelTouch);
         canvas.addEventListener('contextmenu', onContextMenu);
         canvas.addEventListener('pointermove', onPointerMove);
         canvas.addEventListener('pointerleave', onPointerLeave);
@@ -846,10 +1021,16 @@ window.__ModuleLoader__.load({
           cancelAnimationFrame(raf);
           ro.disconnect();
           canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointerup', onPointerUpTouch);
+          canvas.removeEventListener('pointercancel', onPointerCancelTouch);
           canvas.removeEventListener('contextmenu', onContextMenu);
           canvas.removeEventListener('pointermove', onPointerMove);
           canvas.removeEventListener('pointerleave', onPointerLeave);
           window.removeEventListener('keydown', onKeyDown);
+          for (const entry of touchPresses.values()) {
+            clearTimeout(entry.timer);
+          }
+          touchPresses.clear();
           apiRef.current = null;
         };
       }, []);
@@ -881,6 +1062,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -958,7 +1140,7 @@ window.__ModuleLoader__.load({
                 color: 'var(--dsw-alias-text-l3)',
               },
             },
-            t('controls'),
+            t(dev.touchUI ? 'controlsTouch' : 'controls'),
           ),
         ),
         // Canvas area.

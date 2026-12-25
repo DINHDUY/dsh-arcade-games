@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'hearts.panel';
     const PANEL_ID = 'hearts';
@@ -21,20 +21,24 @@ window.__ModuleLoader__.load({
         title: 'Hearts',
         controls:
           'Click a card to select, again to play · Keys: ←/→ select, Space play, R restart',
+        controlsTouch: 'Tap a card to select, tap again to play · Tap to start / restart',
         score: 'SCORE',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '红心大战',
         title: '红心大战',
         controls: '点击选牌，再点出牌 · 键盘：←/→ 选择，空格出牌，R 重开',
+        controlsTouch: '点按选牌，再点出牌 · 点击开始 · 点击重开',
         score: '分数',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -47,6 +51,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: card taps already selected/played (tap again
+    // to play, tap elsewhere in the hand to play the selection)
+    // and the wave adds tap-to-start/restart on the menu/gameover
+    // screens plus wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Table geometry: a 760x760 logical canvas. You (amber "S") sit at the
@@ -637,11 +726,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), CX, 330);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '13px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), CX, 385);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), CX, 385);
       if (blinkOn(g)) {
         ctx.fillStyle = AMBER;
         ctx.font = 'bold 15px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), CX, 450);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, 450);
       }
     }
 
@@ -675,7 +764,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = AMBER;
         ctx.font = 'bold 14px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), CX, 420);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), CX, 420);
       }
     }
 
@@ -759,6 +848,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Menu /
+      // gameover taps now start/restart (they used to be ignored,
+      // leaving touch users unable to start or restart).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -795,6 +889,13 @@ window.__ModuleLoader__.load({
         // selected card (or empty hand-area space) to play it. Illegal
         // cards shake red and are never selectable.
         const onPointerDown = (e) => {
+          if (g.state === 'menu' || g.state === 'gameover') {
+            // Wave convention: a tap on the menu / gameover screen
+            // starts or restarts (previously ignored, so touch
+            // users could neither start nor restart).
+            newGame(g);
+            return;
+          }
           if (g.state !== 'playing' || g.turn !== 0) return;
           const rect = canvas.getBoundingClientRect();
           const x = (e.clientX - rect.left) / scale;
@@ -942,7 +1043,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

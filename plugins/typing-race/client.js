@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'typing-race.panel';
     const PANEL_ID = 'typing-race';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Typing Race',
         title: 'Typing Race',
         controls: 'Type the words · Enter / Space: start',
+        controlsTouch: 'Tap to show keyboard & type · Tap to start',
         level: 'LEVEL',
         time: 'TIME',
         wpm: 'WPM',
@@ -28,12 +29,14 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN — NEXT LEVEL',
         gameOver: 'TIME UP',
         pressStart: 'PRESS ENTER OR SPACE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '打字竞赛',
         title: '打字竞赛',
         controls: '输入单词 · 回车 / 空格：开始',
+        controlsTouch: '点按显示键盘输入 · 点击开始',
         level: '关卡',
         time: '时间',
         wpm: 'WPM',
@@ -41,10 +44,96 @@ window.__ModuleLoader__.load({
         youWin: '获胜——进入下一关',
         gameOver: '时间到',
         pressStart: '按回车或空格键',
+        pressStartTouch: '点击继续',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: this game is keyboard-only, so touch users get
+    // (1) tap-to-start/continue on menu and result screens, and
+    // (2) a hidden text input focused by tapping the canvas during
+    // play — the device's on-screen keyboard feeds the same
+    // handleChar/skipWord logic as the physical keys. Mouse and
+    // physical-keyboard behavior is untouched (focus is requested
+    // for touch pointers only, avoiding double input). Auto-
+    // detected via ontouchstart / maxTouchPoints / (pointer:
+    // coarse), re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -53,6 +142,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Word banks by difficulty tier.
@@ -412,14 +503,14 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, H / 2 - 70);
       ctx.fillStyle = COL_DIM;
       ctx.font = MID_FONT;
-      ctx.fillText(tk('controls'), W / 2, H / 2 - 24);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 - 24);
       ctx.fillStyle = COL_HUD;
       ctx.font = MID_FONT;
       ctx.fillText(tk('level') + ' ' + g.level, W / 2, H / 2 + 12);
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.fillStyle = COL_CURSOR;
         ctx.font = MID_FONT;
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 60);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 60);
       }
     }
 
@@ -444,7 +535,7 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('level') + ' ' + g.level, W / 2, H / 2 + 30);
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.fillStyle = COL_CURSOR;
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 80);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 80);
       }
     }
 
@@ -535,6 +626,10 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const gameRef = useRef(null);
+      // Touch device auto-detection: wording variants + the touch
+      // input path (tap-to-start, hidden-keyboard focus).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -588,6 +683,52 @@ window.__ModuleLoader__.load({
           if (k === 'Enter' || k === ' ') g.pressedStart = true;
         };
 
+        // Touch input path: a hidden text input focused by tapping
+        // the canvas during play (the device keyboard then feeds the
+        // same handlers as the physical keys). Tapping on menu /
+        // result screens starts or continues the round. Focus is
+        // requested for touch pointers only: mouse/pen keep the
+        // pure window-keydown path (no double input).
+        const typeInput = document.createElement('input');
+        typeInput.type = 'text';
+        typeInput.autocomplete = 'off';
+        typeInput.autocapitalize = 'none';
+        typeInput.spellcheck = false;
+        typeInput.setAttribute('aria-label', 'typing input');
+        typeInput.style.cssText =
+          'position:absolute;left:0;top:0;width:1px;height:1px;' +
+          'opacity:0;pointer-events:none;border:0;padding:0;margin:0;';
+        wrap.appendChild(typeInput);
+
+        const onTypeInput = () => {
+          const data = typeInput.value;
+          typeInput.value = '';
+          if (g.state !== 'playing') return;
+          for (const ch of data) {
+            if (ch === ' ') {
+              skipWord(g);
+            } else if (/[a-zA-Z0-9]/.test(ch)) {
+              handleChar(g, ch);
+            }
+          }
+        };
+        typeInput.addEventListener('input', onTypeInput);
+
+        const onPointerDown = (e) => {
+          if (g.state !== 'playing') {
+            g.pressedStart = true;
+            return;
+          }
+          if (e.pointerType === 'touch') {
+            try {
+              typeInput.focus({ preventScroll: true });
+            } catch {
+              typeInput.focus();
+            }
+          }
+        };
+        canvas.addEventListener('pointerdown', onPointerDown);
+
         const ro = new ResizeObserver(resize);
         ro.observe(wrap);
         resize();
@@ -614,6 +755,9 @@ window.__ModuleLoader__.load({
           cancelAnimationFrame(raf);
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
+          canvas.removeEventListener('pointerdown', onPointerDown);
+          typeInput.removeEventListener('input', onTypeInput);
+          typeInput.remove();
           gameRef.current = null;
         };
       }, []);
@@ -657,7 +801,7 @@ window.__ModuleLoader__.load({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             },
-          }, tk('controls')),
+          }, touchUIFlag ? tk('controlsTouch') : tk('controls')),
         ),
         h(
           'div',

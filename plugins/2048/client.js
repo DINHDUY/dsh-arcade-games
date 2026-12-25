@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = '2048.panel';
     const PANEL_ID = '2048';
@@ -19,6 +19,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Move: ← ↑ ↓ → / WASD · Swipe works too · Restart: R',
+        controlsTouch: 'Move: swipe · Restart: tap',
+        keepGoingTouch: 'TAP OR SWIPE TO KEEP GOING',
+        restartTouch: 'TAP TO RESTART',
         score: 'SCORE',
         highScore: 'HIGH',
         gameOver: 'GAME OVER',
@@ -30,6 +33,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: '移动：← ↑ ↓ → / WASD · 也可滑动 · 重开：R',
+        controlsTouch: '移动：滑动 · 重开：点击',
+        keepGoingTouch: '点击或滑动继续',
+        restartTouch: '点击重新开始',
         score: '分数',
         highScore: '最高分',
         gameOver: '游戏结束',
@@ -41,6 +47,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: '移動：← ↑ ↓ → / WASD ・スワイプも可能 ・再開：R',
+        controlsTouch: '移動：スワイプ · 再開：タップ',
+        keepGoingTouch: 'タップまたはスワイプで続行',
+        restartTouch: 'タップで再開',
         score: 'スコア',
         highScore: 'ハイスコア',
         gameOver: 'ゲームオーバー',
@@ -52,6 +61,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Mover: ← ↑ ↓ → / WASD · También se puede deslizar · Reiniciar: R',
+        controlsTouch: 'Mover: desliza · Reiniciar: toca',
+        keepGoingTouch: 'TOCA O DESLIZA PARA CONTINUAR',
+        restartTouch: 'TOCA PARA REINICIAR',
         score: 'PUNTOS',
         highScore: 'RÉCORD',
         gameOver: 'FIN DEL JUEGO',
@@ -63,6 +75,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Déplacer : ← ↑ ↓ → / WASD · Le glissement fonctionne aussi · Rejouer : R',
+        controlsTouch: 'Bouger : glissez · Rejouer : appui',
+        keepGoingTouch: 'APPUYEZ OU GLISSEZ POUR CONTINUER',
+        restartTouch: 'APPUYEZ POUR REJOUER',
         score: 'SCORE',
         highScore: 'RECORD',
         gameOver: 'PARTIE TERMINÉE',
@@ -74,6 +89,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Bewegen: ← ↑ ↓ → / WASD · Wischen funktioniert auch · Neustart: R',
+        controlsTouch: 'Bewegen: wischen · Neustart: Tippen',
+        keepGoingTouch: 'TIPPEN ODER WISCHEN ZUM FORTSETZEN',
+        restartTouch: 'ZUM NEUSTARTEN TIPPEN',
         score: 'PUNKTE',
         highScore: 'REKORD',
         gameOver: 'SPIEL VORBEI',
@@ -85,6 +103,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Движение: ← ↑ ↓ → / WASD · также свайп · Заново: R',
+        controlsTouch: 'Движение: свайп · Заново: касание',
+        keepGoingTouch: 'КОСНИТЕСЬ ИЛИ СВАЙП, ЧТОБЫ ПРОДОЛЖИТЬ',
+        restartTouch: 'КОСНИТЕСЬ, ЧТОБЫ НАЧАТЬ ЗАНОВО',
         score: 'ОЧКИ',
         highScore: 'РЕКОРД',
         gameOver: 'ИГРА ОКОНЧЕНА',
@@ -96,6 +117,9 @@ window.__ModuleLoader__.load({
         'panel.label': '2048',
         title: '2048',
         controls: 'Mover: ← ↑ ↓ → / WASD · Também funciona deslizar · Reiniciar: R',
+        controlsTouch: 'Mover: deslize · Reiniciar: toque',
+        keepGoingTouch: 'TOQUE OU DESLIZE PARA CONTINUAR',
+        restartTouch: 'TOQUE PARA REINICIAR',
         score: 'PONTOS',
         highScore: 'RECORDE',
         gameOver: 'FIM DE JOGO',
@@ -106,6 +130,87 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: this game already handles pointer swipes + taps on
+    // every device; the auto-detection below only switches the hint
+    // wording on touch devices (phones / tablets) so they see swipe /
+    // tap instructions instead of key names. Keyboard input (arrows /
+    // WASD / R / Enter) always stays active. Re-checks on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -114,6 +219,10 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active; read by the
+    // draw functions to pick swipe/tap wording for hints. (Declared
+    // outside the DOM-free logic block below.)
+    let touchUIFlag = false;
 
     // == LOGIC START (DOM-free; the Node test extracts this block) ==
     const SIZE = 4;
@@ -614,8 +723,11 @@ window.__ModuleLoader__.load({
       );
       const lines =
         game.phase === 'won'
-          ? [tk('keepGoing'), tk('restart')]
-          : [tk('restart')];
+          ? [
+              touchUIFlag ? tk('keepGoingTouch') : tk('keepGoing'),
+              touchUIFlag ? tk('restartTouch') : tk('restart'),
+            ]
+          : [touchUIFlag ? tk('restartTouch') : tk('restart')];
       ctx.fillStyle = TEXT_DARK;
       ctx.font = '600 16px Arial, sans-serif';
       cy += 42;
@@ -729,6 +841,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: only switches hint wording; the
+      // pointer swipe/tap handlers below serve every device.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -871,6 +987,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -911,7 +1028,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            t(dev.touchUI ? 'controlsTouch' : 'controls'),
           ),
         ),
         h(

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'frogger.panel';
     const PANEL_ID = 'frogger';
@@ -20,26 +20,113 @@ window.__ModuleLoader__.load({
         'panel.label': 'Frogger',
         title: 'Frogger',
         controls: 'Move: arrows / WASD · Start: Enter',
+        controlsTouch: 'Tap ◀ ▲ ▼ ▶ to hop · Tap START to begin',
         score: 'SCORE',
         lives: 'LIVES',
         level: 'LEVEL',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP START TO BEGIN',
+        startBtn: 'START',
       },
 
       zh: {
         'panel.label': '青蛙过河',
         title: '青蛙过河',
         controls: '移动：方向键 / WASD · 开始：回车键',
+        controlsTouch: '点击 ◀ ▲ ▼ ▶ 移动 · 点击「开始」开始游戏',
         score: '分数',
         lives: '生命',
         level: '关卡',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击「开始」开始游戏',
+        startBtn: '开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect tablets/phones and show an on-screen
+    // control bar (◀ ▲ ▼ ▶ hop taps calling the same tryMove the
+    // keyboard uses + a START tap), make the canvas tappable to start
+    // from the menu / game-over screens, and switch hint wording.
+    // Keyboard input is never gated. Re-checks on resize / orientation
+    // / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -48,6 +135,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Geometry constants (logical canvas coordinates).
@@ -557,7 +646,11 @@ window.__ModuleLoader__.load({
       if (g.frame % 60 < 40) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 16px monospace';
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 70);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H / 2 + 70,
+        );
       }
       ctx.textAlign = 'left';
     }
@@ -647,6 +740,11 @@ window.__ModuleLoader__.load({
     function FroggerGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Bridge from the on-screen touch controls into the game state.
+      const gameRef = useRef(null);
+      // Touch device auto-detection: control bar + hint wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -656,6 +754,7 @@ window.__ModuleLoader__.load({
         if (!ctx) return undefined;
 
         const g = createGame();
+        gameRef.current = g;
         let raf = 0;
         let last = 0;
         let acc = 0;
@@ -729,17 +828,63 @@ window.__ModuleLoader__.load({
           }
         }
         window.addEventListener('keydown', onKeyDown);
+        // Touch: tapping the canvas starts from the menu / game-over
+        // screens (same as Enter / Space). During play the on-screen
+        // D-pad handles hops, so canvas taps are ignored then.
+        const onCanvasPointerDown = (e) => {
+          if (g.state === 'menu' || g.state === 'gameover') {
+            e.preventDefault();
+            startGame(g);
+          }
+        };
+        canvas.addEventListener('pointerdown', onCanvasPointerDown);
 
         return () => {
           cancelAnimationFrame(raf);
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
+          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
         };
       }, []);
+
+      // ◀ ▲ ▼ ▶ are tap buttons calling the same tryMove the arrow keys
+      // call (frogger moves one hop per press); START taps do what
+      // Enter / Space do. Keyboard input is never gated.
+      const hopProps = (dx, dy) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (g) tryMove(g, dx, dy);
+        },
+      });
+      const startProps = {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (g && (g.state === 'menu' || g.state === 'gameover')) {
+            startGame(g);
+          }
+        },
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
 
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -776,7 +921,13 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            props.t ? props.t('controls') : 'Move: arrows / WASD · Start: Enter',
+            touchUIFlag
+              ? props.t
+                ? props.t('controlsTouch')
+                : 'Tap ◀ ▲ ▼ ▶ to hop · Tap START to begin'
+              : props.t
+                ? props.t('controls')
+                : 'Move: arrows / WASD · Start: Enter',
           ),
         ),
         // Canvas wrapper: flex-grow area, centered, letterboxed canvas.
@@ -798,9 +949,94 @@ window.__ModuleLoader__.load({
             ref: canvasRef,
             role: 'img',
             'aria-label': props.t ? props.t('panel.label') : 'Frogger',
-            style: { display: 'block' },
+            style: {
+              display: 'block',
+              // Touch-only: tap-to-start on the menu / game-over
+              // screens; keep page gestures from double-tap-zooming.
+              touchAction: 'manipulation',
+            },
           }),
         ),
+        // Touch-only control bar: ◀ ▲ ▼ ▶ hop taps + START. Hidden on
+        // desktop (arrows / WASD / Enter / Space remain the only
+        // inputs there).
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...hopProps(-1, 0),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▲',
+                    ...hopProps(0, -1),
+                    style: ctlBtnStyle,
+                  },
+                  '▲',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▼',
+                    ...hopProps(0, 1),
+                    style: ctlBtnStyle,
+                  },
+                  '▼',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...hopProps(1, 0),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': props.t ? props.t('startBtn') : 'START',
+                    ...startProps,
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  props.t ? props.t('startBtn') : 'START',
+                ),
+              ),
+            )
+          : null,
       );
     }
 

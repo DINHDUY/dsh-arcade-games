@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'centipede.panel';
     const PANEL_ID = 'centipede';
@@ -19,10 +19,13 @@ window.__ModuleLoader__.load({
         'panel.label': 'Centipede',
         title: 'Centipede',
         controls: 'Move: arrows / WASD · Fire: Space · Start: Enter',
+        controlsTouch: 'Hold ◀ ▲ ▼ ▶ to move · Tap FIRE to shoot / start',
         score: 'SCORE',
         lives: 'LIVES',
         level: 'LV',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP FIRE TO START',
+        fireBtn: 'FIRE',
         gameOver: 'GAME OVER',
       },
 
@@ -30,15 +33,99 @@ window.__ModuleLoader__.load({
         'panel.label': '蜈蚣',
         title: '蜈蚣',
         controls: '移动：方向键 / WASD · 射击：空格 · 开始：回车键',
+        controlsTouch: '按住 ◀ ▲ ▼ ▶ 移动 · 点击「射击」射击或开始',
         score: '分数',
         lives: '生命',
         level: '关卡',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击「射击」开始',
+        fireBtn: '射击',
         gameOver: '游戏结束',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect tablets/phones and show an on-screen
+    // control bar (◀ ▲ ▼ ▶ movement holds writing the same g.held
+    // codes the keyboard adds + a FIRE tap doing what Space/Enter do),
+    // make the canvas tappable to start from the menu / game-over
+    // screens, and switch hint wording. Keyboard input is never gated.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -47,6 +134,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. A 24x22 grid of 24px cells gives a 576x528
@@ -764,7 +853,11 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 250);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 250,
+        );
       }
     }
 
@@ -782,7 +875,11 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 225);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 225,
+        );
       }
     }
 
@@ -860,6 +957,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Bridge from the on-screen touch controls into the game state.
+      const gameRef = useRef(null);
+      // Touch device auto-detection: control bar + hint wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -868,6 +970,7 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -955,6 +1058,16 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
         window.addEventListener('blur', onBlur);
+        // Touch: tapping the canvas starts from the menu / game-over
+        // screens (same as Enter). During play the on-screen FIRE
+        // button shoots, so canvas taps are ignored then.
+        const onCanvasPointerDown = (e) => {
+          if (g.state === 'menu' || g.state === 'gameover') {
+            e.preventDefault();
+            g.pressed.enter = true;
+          }
+        };
+        canvas.addEventListener('pointerdown', onCanvasPointerDown);
 
         return () => {
           cancelAnimationFrame(raf);
@@ -962,12 +1075,66 @@ window.__ModuleLoader__.load({
           window.removeEventListener('keydown', onKeyDown);
           window.removeEventListener('keyup', onKeyUp);
           window.removeEventListener('blur', onBlur);
+          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
         };
       }, []);
+
+      // ◀ ▲ ▼ ▶ are hold buttons adding/removing the same g.held codes
+      // the keyboard adds/removes (pointer capture keeps the hold alive
+      // when a finger slides off). FIRE taps do what Space does while
+      // playing and what Enter does on the menu / game-over screens.
+      // Keyboard input is never gated.
+      const holdProps = (keyCode) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (g) g.held.add(keyCode);
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (g) g.held.delete(keyCode);
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (g) g.held.delete(keyCode);
+        },
+      });
+      const fireProps = {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (!g) return;
+          if (g.state === 'playing') g.pressed.fire = true;
+          else g.pressed.enter = true;
+        },
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
 
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -1008,7 +1175,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(
@@ -1034,9 +1201,92 @@ window.__ModuleLoader__.load({
               display: 'block',
               background: '#000',
               borderRadius: 4,
+              // Touch-only: tap-to-start on the menu / game-over
+              // screens; keep page gestures from double-tap-zooming.
+              touchAction: 'manipulation',
             },
           }),
         ),
+        // Touch-only control bar: ◀ ▲ ▼ ▶ movement holds + FIRE tap.
+        // Hidden on desktop (arrows / WASD / Space / Enter remain the
+        // only inputs there). Keyboard input is never gated.
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...holdProps('ArrowLeft'),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▲',
+                    ...holdProps('ArrowUp'),
+                    style: ctlBtnStyle,
+                  },
+                  '▲',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▼',
+                    ...holdProps('ArrowDown'),
+                    style: ctlBtnStyle,
+                  },
+                  '▼',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...holdProps('ArrowRight'),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('fireBtn'),
+                    ...fireProps,
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('fireBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

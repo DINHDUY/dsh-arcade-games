@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'donkeyKong.panel';
     const PANEL_ID = 'donkey-kong';
@@ -20,6 +20,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Move: arrows / WASD · Jump: Space or Up · Climb: Up / Down on a ladder',
+        'controlsTouch': 'Move: D-pad · Jump: JUMP · Tap screen to start',
+        'pressStartTouch': 'TAP TO START',
+        'playAgainTouch': 'TAP TO PLAY AGAIN',
+        'jumpBtn': 'JUMP',
+        'startBtn': 'START',
         score: 'SCORE',
         level: 'LV',
         pressStart: 'PRESS ENTER TO START',
@@ -32,6 +37,11 @@ window.__ModuleLoader__.load({
         'panel.label': '大金刚',
         title: '大金刚',
         controls: '移动：方向键 / WASD · 跳跃：空格 或 上 · 爬梯：梯子上按 上 / 下',
+        'controlsTouch': '移动：方向盘 · 跳跃：JUMP · 点击屏幕开始',
+        'pressStartTouch': '点击开始',
+        'playAgainTouch': '点击再来一局',
+        'jumpBtn': '跳跃',
+        'startBtn': '开始',
         score: '分数',
         level: '关卡',
         pressStart: '按 回车 开始',
@@ -45,6 +55,11 @@ window.__ModuleLoader__.load({
         title: 'ドンキーコング',
         controls:
           '移動：矢印キー / WASD · ジャンプ：スペース または 上 · はしご：はしご上で 上 / 下',
+        'controlsTouch': '移動：十字キー · ジャンプ：JUMP · タップでスタート',
+        'pressStartTouch': 'タップでスタート',
+        'playAgainTouch': 'タップでもう一度',
+        'jumpBtn': 'ジャンプ',
+        'startBtn': 'スタート',
         score: 'スコア',
         level: 'レベル',
         pressStart: 'ENTERキーでスタート',
@@ -58,6 +73,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Mover: flechas / WASD · Saltar: Espacio o Arriba · Subir: Arriba / Abajo en una escalera',
+        'controlsTouch': 'Mover: cruceta · Saltar: JUMP · Toca la pantalla para empezar',
+        'pressStartTouch': 'TOCA PARA EMPEZAR',
+        'playAgainTouch': 'TOCA PARA JUGAR DE NUEVO',
+        'jumpBtn': 'SALTAR',
+        'startBtn': 'INICIO',
         score: 'PUNTOS',
         level: 'NIV',
         pressStart: 'PULSA ENTER PARA EMPEZAR',
@@ -71,6 +91,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Déplacer : flèches / WASD · Sauter : Espace ou Haut · Grimper : Haut / Bas sur une échelle',
+        'controlsTouch': 'Bouger : pavé directionnel · Sauter : JUMP · Appuyez pour commencer',
+        'pressStartTouch': 'APPUYEZ POUR COMMENCER',
+        'playAgainTouch': 'APPUYEZ POUR REJOUER',
+        'jumpBtn': 'SAUTER',
+        'startBtn': 'DÉMARRER',
         score: 'SCORE',
         level: 'NIV',
         pressStart: 'APPUYEZ SUR ENTRÉE POUR COMMENCER',
@@ -84,6 +109,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Bewegen: Pfeiltasten / WASD · Springen: Leertaste oder Hoch · Klettern: Hoch / Runter auf einer Leiter',
+        'controlsTouch': 'Bewegen: D-Pad · Springen: JUMP · Tippen zum Starten',
+        'pressStartTouch': 'ZUM STARTEN TIPPEN',
+        'playAgainTouch': 'ZUM NEUSTART TIPPEN',
+        'jumpBtn': 'SPRUNG',
+        'startBtn': 'START',
         score: 'PUNKTE',
         level: 'LEVEL',
         pressStart: 'DRÜCKE ENTER ZUM STARTEN',
@@ -97,6 +127,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Движение: стрелки / WASD · Прыжок: пробел или вверх · Лестница: вверх / вниз на лестнице',
+        'controlsTouch': 'Движение: крестовина · Прыжок: JUMP · Коснитесь экрана для старта',
+        'pressStartTouch': 'КОСНИТЕСЬ ДЛЯ СТАРТА',
+        'playAgainTouch': 'КОСНИТЕСЬ, ЧТОБЫ ИГРАТЬ СНОВА',
+        'jumpBtn': 'ПРЫЖОК',
+        'startBtn': 'СТАРТ',
         score: 'ОЧКИ',
         level: 'УР.',
         pressStart: 'НАЖМИТЕ ENTER, ЧТОБЫ НАЧАТЬ',
@@ -110,6 +145,11 @@ window.__ModuleLoader__.load({
         title: 'Donkey Kong',
         controls:
           'Mover: setas / WASD · Pular: Espaço ou Cima · Subir: Cima / Baixo numa escada',
+        'controlsTouch': 'Mover: direcional · Pular: JUMP · Toque na tela para começar',
+        'pressStartTouch': 'TOQUE PARA COMEÇAR',
+        'playAgainTouch': 'TOQUE PARA JUGAR DE NOVO',
+        'jumpBtn': 'PULAR',
+        'startBtn': 'INÍCIO',
         score: 'PONTOS',
         level: 'NV',
         pressStart: 'PREMA ENTER PARA COMEÇAR',
@@ -121,7 +161,90 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect touch devices (phones / tablets). On
+    // touch devices an on-screen D-pad + JUMP/START controls appear and
+    // tapping the canvas acts like Enter; keyboard input (arrows / WASD /
+    // Space / Enter) always stays active. Re-checks on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
+    // Mirrors the mounted game's touch detection for the module-level
+    // draw functions (same pattern as T).
+    let touchUIFlag = false;
     function tk(key) {
       try {
         return T(key);
@@ -705,7 +828,7 @@ window.__ModuleLoader__.load({
       ctx.fillText('- PIXEL TRIBUTE -', W / 2, 114);
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#fff';
-        ctx.fillText(tk('pressStart'), W / 2, 160);
+        ctx.fillText(tk(touchUIFlag ? 'pressStartTouch' : 'pressStart'), W / 2, 160);
       }
     }
 
@@ -720,7 +843,7 @@ window.__ModuleLoader__.load({
       ctx.fillStyle = '#fff';
       ctx.font = '8px monospace';
       ctx.fillText(tk('score') + ' ' + g.score, W / 2, 140);
-      if ((g.frame >> 4) % 2 === 0) ctx.fillText(tk('playAgain'), W / 2, 156);
+      if ((g.frame >> 4) % 2 === 0) ctx.fillText(tk(touchUIFlag ? 'playAgainTouch' : 'playAgain'), W / 2, 156);
     }
 
     function drawClear(ctx, g) {
@@ -786,6 +909,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection + bridge to the game state created
+      // inside the effect (on-screen controls write into g.keys/g.pressed).
+      const dev = useDeviceInfo();
+      const gameRef = useRef(null);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -794,6 +922,8 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        // Bridge for the touch-only on-screen controls (render scope).
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -892,9 +1022,77 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      // --- touch-only on-screen controls ---------------------------------
+      // Hold buttons write into the same g.keys flags the keyboard sets;
+      // pointer capture keeps the hold alive when a finger slides off, and
+      // every button tracks its own pointerId, so steering + jumping with
+      // two fingers at once works. Keyboard input is never gated.
+      const holdProps = (keyName) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = true;
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = false;
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = false;
+        },
+      });
+      const tapProps = (action) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (g) g.pressed[action] = true;
+        },
+      });
+      const onCanvasPointerDown = (e) => {
+        // Tap acts like Enter (start / play again).
+        e.preventDefault();
+        const g = gameRef.current;
+        if (g) g.pressed.enter = true;
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
+      const dpadBtn = (label, keyName) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            'aria-label': label,
+            ...holdProps(keyName),
+            style: ctlBtnStyle,
+          },
+          label,
+        );
+
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -935,7 +1133,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            t(dev.touchUI ? 'controlsTouch' : 'controls'),
           ),
         ),
         h(
@@ -957,14 +1155,72 @@ window.__ModuleLoader__.load({
             ref: canvasRef,
             role: 'img',
             'aria-label': t('title'),
+            // Touch-only: tapping the canvas acts like Enter.
+            onPointerDown: dev.touchUI ? onCanvasPointerDown : undefined,
             style: {
               display: 'block',
               background: '#000',
               borderRadius: 4,
               imageRendering: 'pixelated',
+              // Keep page gestures from stealing taps on the game surface.
+              touchAction: 'none',
             },
           }),
         ),
+        // Touch-only control bar: D-pad + JUMP + START. Hidden on desktop
+        // (keyboard arrows / WASD / Space / Enter remain the only inputs
+        // there, exactly as before).
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                dpadBtn('◀', 'left'),
+                dpadBtn('▲', 'up'),
+                dpadBtn('▼', 'down'),
+                dpadBtn('▶', 'right'),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('jumpBtn'),
+                    ...tapProps('jump'),
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('jumpBtn'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('startBtn'),
+                    ...tapProps('enter'),
+                    style: ctlBtnStyle,
+                  },
+                  t('startBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

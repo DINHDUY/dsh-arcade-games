@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'bowling.panel';
     const PANEL_ID = 'bowling';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Bowling',
         title: 'Bowling',
         controls: 'Aim: pointer / ← → · Charge: hold pointer / Space / ↑ · Release: roll',
+        controlsTouch: 'Aim: drag · Charge: hold · Release: lift to roll',
         score: 'SCORE',
         frame: 'FRAME',
         roll: 'ROLL',
@@ -27,6 +28,7 @@ window.__ModuleLoader__.load({
         gutter: 'GUTTER',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         ratingTop: 'LEGENDARY!',
         ratingMid: 'GREAT GAME!',
         ratingOk: 'NICE ROLLING!',
@@ -37,6 +39,7 @@ window.__ModuleLoader__.load({
         'panel.label': '保龄球',
         title: '保龄球',
         controls: '瞄准：指针 / ← → · 蓄力：按住指针 / 空格 / ↑ · 松开投球',
+        controlsTouch: '瞄准：拖动 · 蓄力：按住 · 松开投球',
         score: '得分',
         frame: '局数',
         roll: '投球',
@@ -45,6 +48,7 @@ window.__ModuleLoader__.load({
         gutter: '洗沟',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         ratingTop: '传奇水准！',
         ratingMid: '表现出色！',
         ratingOk: '不错哦！',
@@ -53,6 +57,91 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: aim-drag / hold-to-charge / lift-to-roll and
+    // tap-to-start already follow pointer events (touchAction none
+    // pre-existing). The wave adds (a) per-pointerId tracking so an
+    // extra finger cannot release the ball early, and (b) touch
+    // wording variants. Keyboard input (arrows steer, Space/↑
+    // charge/release, Enter/Space start) is never gated; mouse
+    // hover aiming is preserved. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -61,6 +150,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Geometry. A 520x640 logical portrait canvas: a 220px wooden lane
@@ -586,11 +677,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 220);
       ctx.fillStyle = '#c9d4ea';
       ctx.font = '13px ui-monospace, Menlo, Consolas, monospace';
-      ctx.fillText(tk('controls'), W / 2, 290);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        290,
+      );
       if (Math.floor(tick / 30) % 2 === 0) {
         ctx.fillStyle = '#8fd0ff';
         ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 380);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          380,
+        );
       }
     }
 
@@ -618,7 +717,11 @@ window.__ModuleLoader__.load({
       if (Math.floor(tick / 30) % 2 === 0) {
         ctx.fillStyle = '#8fd0ff';
         ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 430);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          430,
+        );
       }
     }
 
@@ -795,6 +898,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + pointerId
+      // tracking (input model unchanged).
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -847,16 +954,27 @@ window.__ModuleLoader__.load({
             g.aimAngle = Math.max(-MAX_AIM, Math.min(MAX_AIM, ang));
           }
         };
+        // Per-pointerId tracking: the charging finger owns the
+        // release; an extra finger must not roll the ball early.
+        let chargePointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
           if (g.state === 'menu' || g.state === 'gameover') {
             startGame(g);
             return;
           }
-          if (g.state === 'aim') beginCharge(g, 'pointer');
+          if (g.state === 'aim') {
+            if (chargePointerId !== null) return;
+            chargePointerId = e.pointerId;
+            beginCharge(g, 'pointer');
+          }
         };
         const onPointerUp = (e) => {
           e.preventDefault();
+          if (chargePointerId === null || e.pointerId !== chargePointerId) {
+            return;
+          }
+          chargePointerId = null;
           if (g.state === 'charge' && g.chargeSource === 'pointer') {
             releaseBall(g);
           }
@@ -954,6 +1072,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',

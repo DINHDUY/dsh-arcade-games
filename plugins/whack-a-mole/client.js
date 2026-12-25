@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'whack-a-mole.panel';
     const PANEL_ID = 'whack-a-mole';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         title: 'Whack-a-Mole',
         controls:
           'Click or tap a mole before it hides · Misses break your streak · Enter starts a round',
+        controlsTouch: 'Tap a mole before it hides · Misses break your streak · Tap START to begin',
         score: 'SCORE',
         time: 'TIME',
         highScore: 'BEST',
@@ -34,6 +35,7 @@ window.__ModuleLoader__.load({
         title: '打地鼠',
         controls:
           '在地鼠缩回去之前点击或触摸它 · 失误会中断连击 · 按回车键开始回合',
+        controlsTouch: '在黄鼠狼躲回洞里前点击它 · 落空会中断连击 · 点击开始进入一局',
         score: '分数',
         time: '时间',
         highScore: '最高分',
@@ -47,6 +49,7 @@ window.__ModuleLoader__.load({
         title: 'モグラたたき',
         controls:
           'もぐる前にクリックまたはタップ ・ ハズレで連続ボーナスがリセット ・ Enterでラウンド開始',
+        controlsTouch: 'モグラが隠れる前にタップ · ハズレは連続記録をリセット · スタートタップで開始',
         score: 'スコア',
         time: 'タイム',
         highScore: 'ベスト',
@@ -60,6 +63,7 @@ window.__ModuleLoader__.load({
         title: 'Golpea al Topo',
         controls:
           'Haz clic o toca un topo antes de que se esconda · Los fallos rompen la racha · Enter para empezar',
+        controlsTouch: 'Toca un topo antes de que se esconda · Los fallos rompen la racha · Toca EMPEZAR para empezar',
         score: 'PUNTOS',
         time: 'TIEMPO',
         highScore: 'RÉCORD',
@@ -73,6 +77,7 @@ window.__ModuleLoader__.load({
         title: 'Tape-taupe',
         controls:
           "Cliquez ou touchez une taupe avant qu'elle ne se cache · Les ratales coupent la série · Entrée pour commencer",
+        controlsTouch: 'Touchez une taupe avant sa disparition · Les ratés rompent la série · Appuyez sur COMMENCER pour jouer',
         score: 'SCORE',
         time: 'TEMPS',
         highScore: 'RECORD',
@@ -86,6 +91,7 @@ window.__ModuleLoader__.load({
         title: 'Maulwurf klopfen',
         controls:
           'Klicke oder tippe den Maulwurf an, bevor er verschwindet · Patzer beendet die Serie · Enter startet eine Runde',
+        controlsTouch: 'Tippe einen Maulwurf, bevor er verschwindet · Patzer beenden die Serie · Zum Starten auf START tippen',
         score: 'PUNKTE',
         time: 'ZEIT',
         highScore: 'REKORD',
@@ -99,6 +105,7 @@ window.__ModuleLoader__.load({
         title: 'Бей крота',
         controls:
           'Кликайте или нажимайте по кроту, пока он не спрятался · Промахи сбивают серию · Enter начинает раунд',
+        controlsTouch: 'Коснитесь крота, пока он не спрятался · Промахи обрывают серию · Коснитесь СТАРТ, чтобы начать',
         score: 'ОЧКИ',
         time: 'ВРЕМЯ',
         highScore: 'РЕКОРД',
@@ -112,6 +119,7 @@ window.__ModuleLoader__.load({
         title: 'Bate na Toupeira',
         controls:
           'Clique ou toque numa toupeira antes que ela se esconda · Errar quebra a sequência · Enter começa uma rodada',
+        controlsTouch: 'Toque uma toupeira antes que ela se esconda · Erros quebram a sequência · Toque em INICIAR para começar',
         score: 'PONTOS',
         time: 'TEMPO',
         highScore: 'RECORDE',
@@ -124,6 +132,86 @@ window.__ModuleLoader__.load({
 
     // Locale text is looked up lazily so it renders in the browser
     // locale once the dictionary is registered.
+    // ------------------------------------------------------------------
+    // Touch support: this game is tap-native (tap holes / tap START,
+    // touch-action: none); auto-detection only switches the hint
+    // wording on touch devices so it says "tap START" instead of
+    // mentioning the Enter key. Keyboard (Enter / Space) always stays
+    // active. Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -132,6 +220,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // == LOGIC START (DOM-free) ==========================================
     // Board geometry and round tuning. Pure data — no DOM access.
@@ -673,6 +763,9 @@ window.__ModuleLoader__.load({
     const WhackAMole = () => {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: hint wording only.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -767,6 +860,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -815,7 +909,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         // Canvas stage.

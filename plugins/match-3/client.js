@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'match-3.panel';
     const PANEL_ID = 'match-3';
@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
         title: 'Match 3',
         controls:
           'Drag or click two adjacent gems to swap · match 3 or more',
+        controlsTouch: 'Drag or tap two adjacent gems to swap · match 3 or more',
         level: 'LEVEL',
         score: 'SCORE',
         target: 'TARGET',
@@ -28,12 +29,14 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'OUT OF MOVES',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '开心消消乐',
         title: '开心消消乐',
         controls: '拖动或点击相邻宝石交换 · 三个及以上同色即可消除',
+        controlsTouch: '拖动或点按相邻宝石交换 · 三个及以上同色即可消除',
         level: '关卡',
         score: '分数',
         target: '目标',
@@ -42,8 +45,92 @@ window.__ModuleLoader__.load({
         youWin: '过关啦！',
         gameOver: '步数用尽',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: drag-or-tap gem swapping and tap-anywhere
+    // overlays are pointer-native. The wave adds one multi-touch
+    // guard: only the finger that pressed a gem first steers the
+    // pending drag/tap (later fingers are ignored until it lifts),
+    // plus wording variants. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Translation helper: T is bound to the locale service at plugin
     // entry; until then (and on any failure) keys render as-is.
@@ -55,6 +142,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board / animation constants.
@@ -961,7 +1050,7 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), cx, 300);
         ctx.fillStyle = 'rgba(230, 238, 250, 0.8)';
         ctx.font = '13px ' + FONT;
-        ctx.fillText(tk('controls'), cx, 345);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), cx, 345);
       } else if (g.state === 'win') {
         ctx.fillStyle = '#3ddc68';
         ctx.font = 'bold 30px ' + FONT;
@@ -981,7 +1070,11 @@ window.__ModuleLoader__.load({
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.fillStyle = 'rgba(230, 238, 250, 0.9)';
         ctx.font = '13px ' + FONT;
-        ctx.fillText(tk('pressStart'), cx, 400);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          cx,
+          400,
+        );
       }
     }
 
@@ -1068,6 +1161,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + the
+      // one-finger-at-a-time press guard (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -1125,13 +1222,17 @@ window.__ModuleLoader__.load({
             return;
           }
           if (g.phase !== 'idle') return;
+          // One pointer acts at a time: while a press is pending
+          // (drag or tap), additional fingers are ignored so they
+          // cannot hijack or cancel it (multi-touch safe).
+          if (pDown) return;
           const l = toLogical(e);
           const c = cellAt(l.x, l.y);
           if (!c) return;
-          pDown = { cell: c, lx: l.x, ly: l.y, dragged: false };
+          pDown = { cell: c, lx: l.x, ly: l.y, dragged: false, pid: e.pointerId };
         };
         const onPointerMove = (e) => {
-          if (!pDown || pDown.dragged) return;
+          if (!pDown || pDown.dragged || e.pointerId !== pDown.pid) return;
           e.preventDefault();
           const l = toLogical(e);
           const dx = l.x - pDown.lx;
@@ -1146,7 +1247,7 @@ window.__ModuleLoader__.load({
           attemptSwap(g, pDown.cell, { x: tx, y: ty });
         };
         const onPointerUp = (e) => {
-          if (!pDown) return;
+          if (!pDown || e.pointerId !== pDown.pid) return;
           e.preventDefault();
           if (!pDown.dragged && g.state === 'playing' && g.phase === 'idle') {
             const c = pDown.cell;
@@ -1163,7 +1264,10 @@ window.__ModuleLoader__.load({
           }
           pDown = null;
         };
-        const onPointerCancel = () => {
+        const onPointerCancel = (e) => {
+          if (pDown && e && e.pointerId !== undefined && e.pointerId !== pDown.pid) {
+            return;
+          }
           pDown = null;
         };
 
@@ -1318,7 +1422,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(

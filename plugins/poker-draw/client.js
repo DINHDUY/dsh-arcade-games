@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'poker-draw.panel';
     const PANEL_ID = 'poker-draw';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Poker Draw',
         title: 'Poker Draw',
         controls: 'Hold: click cards or 1-5 · Draw: Enter/Space · Restart: R',
+        controlsTouch: 'Hold: tap cards or 1-5 · Draw: tap the button · Tap to restart',
         chips: 'CHIPS',
         highCard: 'High Card',
         pair: 'Pair',
@@ -32,12 +33,14 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '换牌扑克',
         title: '换牌扑克',
         controls: '保留：点击卡牌或 1-5 · 换牌：回车/空格 · 重开：R',
+        controlsTouch: '保留：点按卡牌或 1-5 · 换牌：点按按钮 · 点击重开',
         chips: '筹码',
         highCard: '高牌',
         pair: '一对',
@@ -51,6 +54,7 @@ window.__ModuleLoader__.load({
         youWin: '你赢了',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -63,6 +67,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: card-hold taps, the draw-button tap and
+    // menu/gameover/youwin taps (start/restart) already existed;
+    // the wave adds wording variants only. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Constants and layout. Logical canvas 900x620, letterboxed by the
@@ -760,11 +848,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 210);
       ctx.fillStyle = '#cfe0d8';
       ctx.font = '13px ' + FONT;
-      ctx.fillText(tk('controls'), W / 2, 262);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 262);
       if (blinkOn(g)) {
         ctx.fillStyle = '#f0b43c';
         ctx.font = 'bold 16px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 330);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 330);
       }
       // Decorative fan of cards.
       const demo = [
@@ -799,7 +887,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#f0b43c';
         ctx.font = 'bold 15px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 360);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 360);
       }
     }
 
@@ -897,6 +985,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Card-hold,
+      // draw-button and menu/gameover/youwin taps already existed;
+      // only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -1107,7 +1200,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

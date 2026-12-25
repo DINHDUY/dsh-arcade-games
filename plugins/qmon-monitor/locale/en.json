@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "QMON quant monitor",
+    "description": "AI-assisted quant trading monitoring dashboard: live P&L, VaR, slippage and strategy state plane with a live-vs-backtest chart, a staged agent proposal queue with approve/edit/reject, tiered alerts, an audit trail, and halt controls."
+  }
+}

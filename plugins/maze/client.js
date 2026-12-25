@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'maze.panel';
     const PANEL_ID = 'maze';
@@ -20,22 +20,26 @@ window.__ModuleLoader__.load({
         'panel.label': 'Maze',
         title: 'Maze',
         controls: 'Move: arrows / WASD · Restart: R · Skip: N',
+        controlsTouch: 'Swipe to move · Tap to continue',
         level: 'LEVEL',
         time: 'TIME',
         youWin: 'YOU WIN',
         gameOver: 'ALL MAZES COMPLETE',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '迷宫',
         title: '迷宫',
         controls: '移动：方向键 / WASD · 重玩：R · 下一关：N',
+        controlsTouch: '滑动移动 · 点击继续',
         level: '关卡',
         time: '时间',
         youWin: '你赢了',
         gameOver: '全部迷宫完成',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
 
@@ -48,6 +52,94 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: the game was keyboard-only; the wave adds swipe
+    // gestures to step (dominant axis, min distance) and tap-to-
+    // confirm on menu / won / complete screens (all pointer types —
+    // wave convention), plus wording variants. Multi-touch: the
+    // swipe slot is single, so a second finger's pointerdown is
+    // ignored while a swipe is pending (ownership gating) and the
+    // release is matched by pointerId. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Maze layouts. '#' wall, '.' floor, 'P' start, 'E' exit. Level L
@@ -473,11 +565,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, cy - 70);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '13px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, cy - 10);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, cy - 10);
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, cy + 60);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, cy + 60);
       }
       ctx.textAlign = 'left';
     }
@@ -506,7 +598,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, cy + 50);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, cy + 50);
       }
       ctx.textAlign = 'left';
     }
@@ -522,7 +614,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, cy + 40);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, cy + 40);
       }
       ctx.textAlign = 'left';
     }
@@ -594,6 +686,9 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: swipe wording + tap-to-confirm.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -706,12 +801,79 @@ window.__ModuleLoader__.load({
           applySize();
         }
         raf = requestAnimationFrame(loop);
+        // Map a pointer event to logical canvas coordinates.
+        const toLogical = (e) => {
+          const r = canvas.getBoundingClientRect();
+          return {
+            x: ((e.clientX - r.left) * W) / Math.max(1, r.width),
+            y: ((e.clientY - r.top) * H) / Math.max(1, r.height),
+          };
+        };
+
+        // Swipe-to-step: press records a start point, release steps in
+        // the dominant axis direction when the distance is >= SWIPE_MIN
+        // (a shorter gesture is a tap — ignored while playing). The
+        // slot is single and ownership-gated: extra fingers' pointerdown
+        // are ignored and releases are matched by pointerId.
+        const SWIPE_MIN = 24;
+        let swipe = null; // { x, y, pid }
+
+        const onPointerDown = (e) => {
+          e.preventDefault();
+          // Tap-to-confirm on menu / won / complete screens (all
+          // pointer types — wave convention; keyboard-only before),
+          // mirroring Enter / Space semantics.
+          if (g.state === 'menu') {
+            g.state = 'playing';
+            return;
+          }
+          if (g.state === 'won') {
+            nextLevel(g);
+            return;
+          }
+          if (g.state === 'complete') {
+            loadLevel(g, 1);
+            g.state = 'playing';
+            return;
+          }
+          if (g.state !== 'playing') return; // portal animation: ignore
+          if (swipe) return; // one swipe at a time
+          const p = toLogical(e);
+          swipe = { x: p.x, y: p.y, pid: e.pointerId };
+        };
+
+        const onPointerUp = (e) => {
+          if (!swipe || e.pointerId !== swipe.pid) return;
+          const p = toLogical(e);
+          const dx = p.x - swipe.x;
+          const dy = p.y - swipe.y;
+          swipe = null;
+          if (g.state !== 'playing') return;
+          if (Math.abs(dx) < SWIPE_MIN && Math.abs(dy) < SWIPE_MIN) return; // tap
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            movePlayer(g, dx > 0 ? 1 : -1, 0);
+          } else {
+            movePlayer(g, 0, dy > 0 ? 1 : -1);
+          }
+        };
+
+        const onPointerCancel = (e) => {
+          if (!swipe || e.pointerId !== swipe.pid) return;
+          swipe = null;
+        };
+
         window.addEventListener('keydown', onKeyDown);
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', onPointerCancel);
 
         return () => {
           cancelAnimationFrame(raf);
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
+          canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointerup', onPointerUp);
+          canvas.removeEventListener('pointercancel', onPointerCancel);
         };
       }, []);
 
@@ -758,7 +920,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(
@@ -784,6 +946,7 @@ window.__ModuleLoader__.load({
               display: 'block',
               background: '#000',
               borderRadius: 4,
+              touchAction: 'none',
             },
           }),
         ),

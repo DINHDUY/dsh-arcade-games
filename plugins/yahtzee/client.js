@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'yahtzee.panel';
     const PANEL_ID = 'yahtzee';
@@ -19,11 +19,13 @@ window.__ModuleLoader__.load({
         'panel.label': 'Yahtzee',
         title: 'Yahtzee',
         controls: 'Roll: Space · Hold: click a die or keys 1–5 · Restart: R',
+        controlsTouch: 'Tap a die to hold · Tap ROLL to roll · Tap to restart',
         turn: 'TURN',
         score: 'SCORE',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         roll: 'ROLL',
         catOnes: 'Ones',
         catTwos: 'Twos',
@@ -45,11 +47,13 @@ window.__ModuleLoader__.load({
         'panel.label': '雅zee',
         title: '雅zee',
         controls: '掷骰：空格 · 保留：点击骰子或数字键 1–5 · 重开：R',
+        controlsTouch: '点按骰子保留 · 点按掷骰按钮 · 点击重开',
         turn: '回合',
         score: '总分',
         youWin: '你赢了',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         roll: '掷骰',
         catOnes: '一点',
         catTwos: '二点',
@@ -77,6 +81,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: die-hold taps, the ROLL-button tap and
+    // scorecard-row taps already existed, and menu/over taps
+    // start/restart natively; the wave adds wording variants only.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation
+    // changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Logical canvas size (letterbox-scaled to fit the wrapper).
     const W = 860;
@@ -486,7 +575,7 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), cx, 240);
         ctx.fillStyle = 'rgba(232, 238, 252, 0.75)';
         ctx.font = '13px system-ui, sans-serif';
-        ctx.fillText(tk('controls'), cx, 292);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), cx, 292);
       } else {
         ctx.fillStyle = g.win ? '#ffd23e' : '#ff6b6b';
         ctx.font = 'bold 34px system-ui, sans-serif';
@@ -499,7 +588,7 @@ window.__ModuleLoader__.load({
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.fillStyle = 'rgba(232, 238, 252, 0.9)';
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), cx, 350);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), cx, 350);
       }
       ctx.restore();
     }
@@ -584,7 +673,14 @@ window.__ModuleLoader__.load({
 
     function YahtzeeGame(props) {
       const canvasRef = useRef(null);
+      const wrapRef = useRef(null);
       const gameRef = useRef(createGame());
+      // Touch device auto-detection: tap-based wording. Die-hold,
+      // ROLL-button and scorecard taps already existed and
+      // menu/over taps start/restart natively; only wording
+      // changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -719,6 +815,7 @@ window.__ModuleLoader__.load({
       }, []);
 
       return h('div', {
+        ref: wrapRef,
         style: {
           display: 'flex',
           flexDirection: 'column',
@@ -755,7 +852,7 @@ window.__ModuleLoader__.load({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             },
-          }, props.t ? props.t('controls') : ''),
+          }, touchUIFlag ? tk('controlsTouch') : (props.t ? props.t('controls') : '')),
         ]),
         h('div', {
           key: 'board',

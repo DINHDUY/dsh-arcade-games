@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'nonogram.panel';
     const PANEL_ID = 'nonogram';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         title: 'Nonogram',
         controls:
           'Paint: left-click / drag · Mark: right-click or Shift · Mode: F/M · Cursor: arrows · Toggle: Space · Restart: R · Next: N',
+        controlsTouch: 'Paint: tap / drag · Mark: mode button · Start / next: tap',
         level: 'LV',
         moves: 'MOVES',
         marks: 'MARK',
@@ -28,6 +29,7 @@ window.__ModuleLoader__.load({
         youWin: 'PUZZLE SOLVED!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
@@ -35,6 +37,7 @@ window.__ModuleLoader__.load({
         title: '数织',
         controls:
           '涂色：左键 / 拖动 · 标记：右键或 Shift · 模式：F/M · 光标：方向键 · 切换：空格 · 重开：R · 下一关：N',
+        controlsTouch: '涂色：点击 / 拖动 · 标记：模式按钮 · 开始 / 下一关：点击',
         level: '关卡',
         moves: '步数',
         marks: '标记',
@@ -42,10 +45,97 @@ window.__ModuleLoader__.load({
         youWin: '解谜成功！',
         gameOver: '游戏结束',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: tap-to-start, tap/drag painting and the
+    // on-canvas FILL/MARK mode button already follow pointer
+    // events (touchAction none pre-existing). The wave adds
+    // (a) per-pointerId paint tracking so a second finger can't
+    // steal or abort the painting finger's drag, and (b) touch
+    // wording variants (the mode button replaces right-click /
+    // Shift for marking). Keyboard input is never gated.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -54,6 +144,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- Canvas layout constants (logical pixels) --------------------
     const W = 680;
@@ -456,7 +548,11 @@ window.__ModuleLoader__.load({
           ctx.fillText(tk('title'), W / 2, H / 2 - 70);
           ctx.fillStyle = '#9fb3d1';
           ctx.font = '13px ' + mono;
-          ctx.fillText(tk('controls'), W / 2, H / 2 - 20);
+          ctx.fillText(
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
+            W / 2,
+            H / 2 - 20,
+          );
         } else {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 28px ' + mono;
@@ -470,12 +566,20 @@ window.__ModuleLoader__.load({
           );
           ctx.fillStyle = '#9fb3d1';
           ctx.font = '13px ' + mono;
-          ctx.fillText(tk('controls'), W / 2, H / 2 + 12);
+          ctx.fillText(
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
+            W / 2,
+            H / 2 + 12,
+          );
         }
         if (blink) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 15px ' + mono;
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 64);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 64,
+          );
         }
       }
     }
@@ -525,6 +629,10 @@ window.__ModuleLoader__.load({
     function NonogramGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: wording variants +
+      // per-pointerId paint tracking (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -575,6 +683,10 @@ window.__ModuleLoader__.load({
           p.lx >= BTN.x && p.lx <= BTN.x + BTN.w && p.ly >= BTN.y && p.ly <= BTN.y + BTN.h;
 
         // ---- Pointer input ----
+        // Per-pointerId paint tracking: the finger that started
+        // the drag owns it; extra fingers can't steal the action
+        // or abort the drag early.
+        let paintPointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
           const p = localPos(e);
@@ -593,8 +705,10 @@ window.__ModuleLoader__.load({
           }
           const cell = cellAt(p.lx, p.ly);
           if (!cell) return;
+          if (paintPointerId !== null) return; // drag owned by another finger
           const action = e.button === 2 || e.shiftKey || g.mode === 'mark' ? 'mark' : 'fill';
           g.painting = action;
+          paintPointerId = e.pointerId;
           applyAction(g, cell.y * g.n + cell.x, action);
           try {
             canvas.setPointerCapture(e.pointerId);
@@ -606,11 +720,18 @@ window.__ModuleLoader__.load({
           const p = localPos(e);
           g.hover = p ? cellAt(p.lx, p.ly) : null;
           if (!p || !g.painting || g.state !== 'playing') return;
+          if (paintPointerId === null || e.pointerId !== paintPointerId) {
+            return; // only the painting finger drags
+          }
           const cell = cellAt(p.lx, p.ly);
           if (!cell) return;
           applyAction(g, cell.y * g.n + cell.x, g.painting);
         };
-        const onPointerUp = () => {
+        const onPointerUp = (e) => {
+          if (paintPointerId === null || (e && e.pointerId !== paintPointerId)) {
+            return;
+          }
+          paintPointerId = null;
           g.painting = null;
         };
         const onContextMenu = (e) => e.preventDefault();
@@ -747,7 +868,9 @@ window.__ModuleLoader__.load({
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             },
-          }, (props && props.t ? props.t : tk)('controls')),
+          }, touchUIFlag
+            ? (props && props.t ? props.t : tk)('controlsTouch')
+            : (props && props.t ? props.t : tk)('controls')),
         ),
         // Canvas wrapper
         h(

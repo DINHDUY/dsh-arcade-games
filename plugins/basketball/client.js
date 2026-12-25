@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'basketball.panel';
     const PANEL_ID = 'basketball';
@@ -18,23 +18,27 @@ window.__ModuleLoader__.load({
         'panel.label': 'Basketball',
         title: 'Basketball',
         controls: 'Hold to charge · Move to aim · Release to shoot · Enter starts',
+        controlsTouch: 'Hold to charge · Drag to aim · Release to shoot · Tap to start',
         score: 'SCORE',
         streak: 'STREAK',
         shots: 'SHOTS',
         swish: 'SWISH!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER OR TAP TO START',
+        pressStartTouch: 'TAP TO START',
       },
       zh: {
         'panel.label': '篮球',
         title: '篮球',
         controls: '按住蓄力 · 移动瞄准 · 松开出手 · 回车开始',
+        controlsTouch: '按住蓄力 · 拖动瞄准 · 松开出手 · 点击开始',
         score: '分数',
         streak: '连击',
         shots: '剩余球',
         swish: '空心球!',
         gameOver: '游戏结束',
         pressStart: '按回车或点按开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -48,6 +52,94 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: hold-to-charge / drag-to-aim / release-to-shoot
+    // and tap-to-start already follow pointer events (touchAction
+    // none pre-existing). The wave adds (a) per-pointerId tracking
+    // so extra fingers cannot hijack the aim or release the shot
+    // early, and (b) touch wording variants. Keyboard input
+    // (Space/Enter start, Space charge/release) is never gated.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants (logical canvas space)
@@ -554,11 +646,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, 170);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '12px ' + FONT;
-      ctx.fillText(tk('controls'), W / 2, 215);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        215,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 270);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          270,
+        );
       }
     }
 
@@ -582,7 +682,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#f07c1f';
         ctx.font = 'bold 13px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 305);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          305,
+        );
       }
     }
 
@@ -649,6 +753,10 @@ window.__ModuleLoader__.load({
     function BasketballGame(props) {
       const t = (props && props.t) || tk;
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + pointerId
+      // tracking (input model unchanged).
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -701,8 +809,12 @@ window.__ModuleLoader__.load({
           e.preventDefault();
           if (g.state === 'playing' && g.phase === 'charging') releaseShot(g);
         };
+        // Per-pointerId tracking: one finger charges/aims; extra
+        // touches must not hijack the aim or release the shot.
+        let aimPointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
+          if (aimPointerId !== null) return;
           const p = toLocal(e);
           updateAim(g, p);
           if (g.state !== 'playing') {
@@ -710,20 +822,26 @@ window.__ModuleLoader__.load({
             return;
           }
           if (g.phase === 'ready') {
+            aimPointerId = e.pointerId;
             g.phase = 'charging';
             g.power = 0;
           }
         };
         const onPointerMove = (e) => {
           e.preventDefault();
+          if (aimPointerId === null || e.pointerId !== aimPointerId) return;
           updateAim(g, toLocal(e));
         };
         const onPointerUp = (e) => {
           e.preventDefault();
+          if (aimPointerId === null || e.pointerId !== aimPointerId) return;
+          aimPointerId = null;
           if (g.state === 'playing' && g.phase === 'charging') releaseShot(g);
         };
         const onPointerCancel = (e) => {
           e.preventDefault();
+          if (aimPointerId === null || e.pointerId !== aimPointerId) return;
+          aimPointerId = null;
           if (g.phase === 'charging') {
             g.phase = 'ready';
             g.power = 0;
@@ -770,6 +888,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',

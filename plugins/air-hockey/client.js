@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'air-hockey.panel';
     const PANEL_ID = 'air-hockey';
@@ -19,20 +19,24 @@ window.__ModuleLoader__.load({
         'panel.label': 'Air Hockey',
         title: 'Air Hockey',
         controls: 'Move: mouse / touch · Start: Enter · Restart: R',
+        controlsTouch: 'Move: drag · Start: tap · Restart: tap',
         goal: 'GOAL!',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP OR PRESS ENTER TO START',
       },
 
       zh: {
         'panel.label': '气垫球',
         title: '气垫球',
         controls: '移动：鼠标 / 触摸 · 开始：回车 · 重开：R',
+        controlsTouch: '移动：拖动 · 开始：点按 · 重开：点按',
         goal: '进球！',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点按或按回车开始',
       },
     };
 
@@ -45,6 +49,87 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch / device detection. The mallet already follows touch drags;
+    // these helpers only pick wording variants.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Table geometry. A 560x720 logical vertical rink: a 16px wood frame
@@ -553,11 +638,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, H / 2 - 80);
         ctx.fillStyle = '#9fb3d1';
         ctx.font = '14px ' + FONT;
-        ctx.fillText(tk('controls'), W / 2, H / 2 - 30);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 - 30);
         if (blinkOn(g)) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 16px ' + FONT;
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 30);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 30);
         }
       } else if (g.state === 'over') {
         ctx.fillStyle = 'rgba(8, 13, 26, 0.8)';
@@ -577,7 +662,7 @@ window.__ModuleLoader__.load({
         if (blinkOn(g)) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 15px ' + FONT;
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 45);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 45);
         }
       }
     }
@@ -664,6 +749,8 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -713,6 +800,9 @@ window.__ModuleLoader__.load({
           ptr.x = p.x;
           ptr.y = p.y;
           ptr.active = true;
+          if (g.state === 'menu' || g.state === 'over') {
+            startMatch(g); // Tap anywhere starts/restarts (touch parity with Enter/Space).
+          }
           if (typeof canvas.setPointerCapture === 'function') {
             try {
               canvas.setPointerCapture(e.pointerId);
@@ -841,7 +931,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

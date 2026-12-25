@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'nim.panel';
     const PANEL_ID = 'nim';
@@ -20,20 +20,24 @@ window.__ModuleLoader__.load({
         title: 'Nim',
         controls:
           'Click a pile to select · Up/Down: how many · Enter: take · R: restart',
+        controlsTouch: 'Tap a pile: select · Tap again: count · Tap elsewhere: take · R: restart',
         yourTurn: 'Your turn',
         youWin: 'You win!',
         gameOver: 'Game over',
         pressStart: 'PRESS ENTER TO PLAY',
+        pressStartTouch: 'TAP TO PLAY',
       },
 
       zh: {
         'panel.label': '尼姆游戏',
         title: '尼姆游戏',
         controls: '点击棋堆选择 · ↑/↓ 调整数量 · 回车拿取 · R 重新开始',
+        controlsTouch: '点按棋堆选择 · 再点调整数量 · 点空白处拿取 · R 重新开始',
         yourTurn: '你的回合',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -46,6 +50,92 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: pile taps already select/increment (menu taps
+    // start/restart natively via pressed.confirm), but committing a
+    // take was keyboard-only (Enter/Space). The wave adds tap-
+    // elsewhere-to-confirm, gated to touch UI so mouse behavior is
+    // unchanged, plus wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. Three pile rows on a 640x700 canvas; each row shows
@@ -363,11 +453,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, 280);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '12px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, 330);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 330);
       if (blinkOn(g)) {
         ctx.fillStyle = '#f5b942';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 400);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 400);
       }
     }
 
@@ -380,7 +470,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#f5b942';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 390);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 390);
       }
     }
 
@@ -470,6 +560,9 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording + tap-to-confirm.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -591,6 +684,17 @@ window.__ModuleLoader__.load({
               return;
             }
           }
+          // Touch wave: tapping outside every pile row confirms the
+          // pending take (keyboard Enter/Space does the same). Gated
+          // to touch UI so mouse behavior is unchanged.
+          if (
+            touchUIFlag &&
+            g.selected >= 0 &&
+            g.takeCount >= 1 &&
+            g.takeCount <= g.piles[g.selected]
+          ) {
+            g.pressed.confirm = true;
+          }
         };
 
         // Fixed 60 Hz simulation step with a frame accumulator; rendering
@@ -678,7 +782,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

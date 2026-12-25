@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'snakes-ladders.panel';
     const PANEL_ID = 'snakes-ladders';
@@ -19,19 +19,23 @@ window.__ModuleLoader__.load({
         'panel.label': 'Snakes & Ladders',
         title: 'Snakes & Ladders',
         controls: 'Roll: Space / R · Start: Enter or Space',
+        controlsTouch: 'Tap Roll to move · Tap to start',
         roll: 'Roll',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS START',
+        pressStartTouch: 'TAP TO START',
       },
       zh: {
         'panel.label': '蛇梯棋',
         title: '蛇梯棋',
         controls: '掷骰：空格 / R · 开始：回车或空格',
+        controlsTouch: '点按掷骰移动 · 点击开始',
         roll: '掷骰',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按开始键继续',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -44,6 +48,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: the Roll-button tap and tap-to-start/restart
+    // (any tap when not playing) already existed; the wave adds
+    // wording variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- board geometry ------------------------------------------------
     const W = 720;
@@ -494,7 +582,7 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, H / 2 - 60);
         ctx.fillStyle = '#c8d2e8';
         ctx.font = '13px ' + FONT;
-        ctx.fillText(tk('controls'), W / 2, H / 2 - 14);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 - 14);
       } else {
         ctx.fillStyle = g.state === 'won' ? '#ffb020' : '#ff5f7a';
         ctx.font = 'bold 30px ' + FONT;
@@ -503,7 +591,7 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 40);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 40);
       }
     }
 
@@ -553,6 +641,11 @@ window.__ModuleLoader__.load({
     function SnakesLaddersGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Roll-button
+      // and tap-to-start/restart taps already existed; only wording
+      // changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -687,7 +780,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            props.t ? props.t('controls') : '',
+            touchUIFlag ? tk('controlsTouch') : (props.t ? props.t('controls') : ''),
           ),
         ),
         h(

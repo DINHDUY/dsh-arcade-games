@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'shooting-gallery.panel';
     const PANEL_ID = 'shooting-gallery';
@@ -21,30 +21,120 @@ window.__ModuleLoader__.load({
         title: 'Shooting Gallery',
         controls:
           'Aim: mouse · Fire: click · Reload: R · Start: Enter / Space',
+        controlsTouch: 'Aim: touch · Fire: tap · Reload: tap the AMMO strip · Start: tap',
         score: 'SCORE',
         ammo: 'AMMO',
         time: 'TIME',
         accuracy: 'ACCURACY',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         reload: 'PRESS R TO RELOAD',
+        reloadTouch: 'TAP AMMO TO RELOAD',
       },
 
       zh: {
         'panel.label': '射击馆',
         title: '射击馆',
         controls: '瞄准：鼠标 · 射击：点击 · 装弹：R · 开始：回车 / 空格',
+        controlsTouch: '瞄准：触摸 · 射击：点击 · 装弹：点击弹药条 · 开始：点击',
         score: '分数',
         ammo: '弹药',
         time: '时间',
         accuracy: '命中率',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         reload: '按 R 键装弹',
+        reloadTouch: '点击弹药条装弹',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: aiming / firing / reloading / starting already
+    // follow pointer events (tap the AMMO strip reloads; touchAction
+    // none pre-existing). The wave adds touch wording variants
+    // ("Aim: touch · Fire: tap · Reload: tap the AMMO strip",
+    // "TAP TO START", "TAP AMMO TO RELOAD") on touch-capable
+    // devices. Keyboard input (R reload, Enter/Space start) is never
+    // gated. Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation / pointer
+    // changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -53,6 +143,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants
@@ -708,7 +800,11 @@ window.__ModuleLoader__.load({
       ctx.font = 'bold 13px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#7ec8ff';
-      ctx.fillText(tk('reload'), W / 2, H - 52);
+      ctx.fillText(
+        touchUIFlag ? tk('reloadTouch') : tk('reload'),
+        W / 2,
+        H - 52,
+      );
     }
 
     function drawOverlay(ctx, g) {
@@ -722,11 +818,19 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, H / 2 - 60);
         ctx.fillStyle = '#ffd9a0';
         ctx.font = '12px monospace';
-        ctx.fillText(tk('controls'), W / 2, H / 2 - 20);
+        ctx.fillText(
+          touchUIFlag ? tk('controlsTouch') : tk('controls'),
+          W / 2,
+          H / 2 - 20,
+        );
         if (blinkOn(g)) {
           ctx.fillStyle = '#f5eeda';
           ctx.font = 'bold 14px monospace';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 30);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 30,
+          );
         }
       } else if (g.state === 'gameover') {
         ctx.fillStyle = '#ff6b6b';
@@ -746,7 +850,11 @@ window.__ModuleLoader__.load({
         if (blinkOn(g)) {
           ctx.fillStyle = '#f5eeda';
           ctx.font = 'bold 14px monospace';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 48);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 48,
+          );
         }
       }
     }
@@ -842,6 +950,10 @@ window.__ModuleLoader__.load({
     }
 
     function ShootingGalleryGame() {
+      // Touch device auto-detection: wording variants only (tap /
+      // pointer controls already work).
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
 
@@ -958,6 +1070,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -1001,7 +1114,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

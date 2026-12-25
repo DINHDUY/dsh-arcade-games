@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'dartboard.panel';
     const PANEL_ID = 'dartboard';
@@ -15,6 +15,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Dartboard',
         title: 'Dartboard',
         controls: 'Hold to charge · Release to throw · Start: Enter',
+        controlsTouch: 'Hold to charge · Release to throw · Start: tap',
         score: 'SCORE',
         darts: 'DARTS',
         round: 'ROUND',
@@ -22,6 +23,7 @@ window.__ModuleLoader__.load({
         best: 'BEST',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         ratingPro: 'PRO',
         ratingGreat: 'GREAT',
         ratingGood: 'GOOD',
@@ -31,6 +33,7 @@ window.__ModuleLoader__.load({
         'panel.label': '飞镖',
         title: '飞镖',
         controls: '按住蓄力 · 松开投掷 · 开始：回车',
+        controlsTouch: '按住蓄力 · 松开投掷 · 开始：点击',
         score: '分数',
         darts: '飞镖',
         round: '回合',
@@ -38,12 +41,98 @@ window.__ModuleLoader__.load({
         best: '最佳',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         ratingPro: '职业水准',
         ratingGreat: '表现出色',
         ratingGood: '不错',
         ratingKeep: '继续练习',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: hold-to-charge / release-to-throw and
+    // tap-to-start already follow pointer events (touchAction
+    // none pre-existing). The wave adds (a) per-pointerId
+    // tracking so an extra finger cannot throw the dart early or
+    // hijack the aim while charging (hover aim preserved), and
+    // (b) touch wording variants. Keyboard start (Enter/Space)
+    // is never gated. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     let T = (key) => key;
     function tk(key) {
@@ -53,6 +142,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- board geometry ----------------------------------------------------
     const W = 640;
@@ -562,9 +653,21 @@ window.__ModuleLoader__.load({
 
       if (g.screen === 'menu') {
         centerText(ctx, tk('title'), 170, 'bold 30px "Courier New", monospace', '#e8eefc');
-        centerText(ctx, tk('controls'), 218, '11px "Courier New", monospace', '#9fb3d1');
+        centerText(
+          ctx,
+          touchUIFlag ? tk('controlsTouch') : tk('controls'),
+          218,
+          '11px "Courier New", monospace',
+          '#9fb3d1',
+        );
         if (blinkOn(g)) {
-          centerText(ctx, tk('pressStart'), 272, 'bold 13px "Courier New", monospace', COL.gold);
+          centerText(
+          ctx,
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          272,
+          'bold 13px "Courier New", monospace',
+          COL.gold,
+        );
         }
         return;
       }
@@ -577,7 +680,13 @@ window.__ModuleLoader__.load({
           '#e8eefc',
         );
         if (blinkOn(g)) {
-          centerText(ctx, tk('pressStart'), 258, 'bold 13px "Courier New", monospace', COL.gold);
+          centerText(
+          ctx,
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          258,
+          'bold 13px "Courier New", monospace',
+          COL.gold,
+        );
         }
         return;
       }
@@ -599,7 +708,13 @@ window.__ModuleLoader__.load({
       );
       centerText(ctx, ratingOf(g.score), 258, 'bold 16px "Courier New", monospace', '#7ec8ff');
       if (blinkOn(g)) {
-        centerText(ctx, tk('pressStart'), 306, 'bold 13px "Courier New", monospace', COL.gold);
+        centerText(
+          ctx,
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          306,
+          'bold 13px "Courier New", monospace',
+          COL.gold,
+        );
       }
     }
 
@@ -681,6 +796,10 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const t = props && props.t ? props.t : (key) => key;
+      // Touch device auto-detection: wording variants +
+      // pointerId tracking (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -725,26 +844,45 @@ window.__ModuleLoader__.load({
           };
         }
 
+        // Per-pointerId tracking: the charging finger owns the
+        // throw and the aim; extra fingers are ignored while
+        // charging (hover aim when idle is preserved).
+        let chargePointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
           const p = toLocal(e);
-          g.aim.x = p.x;
-          g.aim.y = p.y;
           if (g.screen !== 'play') {
+            g.aim.x = p.x;
+            g.aim.y = p.y;
             g.pressed.start = true;
             return;
           }
           if (g.phase === 'ready') {
+            if (chargePointerId !== null) return;
+            chargePointerId = e.pointerId;
+            g.aim.x = p.x;
+            g.aim.y = p.y;
             g.phase = 'charging';
             g.power = 0;
           }
         };
         const onPointerMove = (e) => {
+          if (
+            g.phase === 'charging' &&
+            chargePointerId !== null &&
+            e.pointerId !== chargePointerId
+          ) {
+            return;
+          }
           const p = toLocal(e);
           g.aim.x = clamp(p.x, 0, W);
           g.aim.y = clamp(p.y, 0, H);
         };
-        const onPointerUp = () => {
+        const onPointerUp = (e) => {
+          if (chargePointerId === null || e.pointerId !== chargePointerId) {
+            return;
+          }
+          chargePointerId = null;
           if (g.screen === 'play' && g.phase === 'charging') throwDart(g);
         };
         const onKeyDown = (e) => {

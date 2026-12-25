@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'pong.panel';
     const PANEL_ID = 'pong';
@@ -18,27 +18,114 @@ window.__ModuleLoader__.load({
         'panel.label': 'Pong',
         title: 'Pong',
         controls: 'W/S · ↑/↓ · mouse — Space to serve',
+        controlsTouch: 'Drag to move · Tap to serve',
         you: 'YOU',
         cpu: 'CPU',
         pressStart: 'PRESS SPACE TO START',
+        pressStartTouch: 'TAP TO START',
         gameOver: 'GAME OVER',
         youWin: 'YOU WIN THE MATCH',
         cpuWin: 'CPU WINS THE MATCH',
         playAgain: 'PRESS SPACE TO PLAY AGAIN',
+        playAgainTouch: 'TAP TO PLAY AGAIN',
       },
       zh: {
         'panel.label': '乒乓',
         title: '乒乓',
         controls: 'W/S · ↑/↓ · 鼠标 — 空格发球',
+        controlsTouch: '拖动球拍移动 · 点击发球',
         you: '你',
         cpu: '电脑',
         pressStart: '按空格键开始',
+        pressStartTouch: '点击开始',
         gameOver: '游戏结束',
         youWin: '你赢得了比赛',
         cpuWin: '电脑赢得了比赛',
         playAgain: '按空格键再来一局',
+        playAgainTouch: '点击再玩一局',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: the paddle already follows pointer drags and a
+    // tap serves (touch-action: none). Auto-detection only switches
+    // hint/overlay wording on touch devices ("Tap to serve/start"
+    // instead of mouse/Space wording). Keyboard (W/S, ↑/↓, Space)
+    // always stays active. Re-checks on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     let T = (key) => key;
     function tk(key) {
@@ -48,6 +135,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Geometry and tuning.
@@ -316,11 +405,19 @@ window.__ModuleLoader__.load({
 
       ctx.fillStyle = 'rgba(232, 236, 245, ' + blink.toFixed(3) + ')';
       ctx.font = '700 16px ' + MONO;
-      ctx.fillText(tk('pressStart'), W / 2, H / 2 + 8);
+      ctx.fillText(
+        touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+        W / 2,
+        H / 2 + 8,
+      );
 
       ctx.fillStyle = '#8b93a7';
       ctx.font = '400 13px ' + MONO;
-      ctx.fillText(tk('controls'), W / 2, H / 2 + 44);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        H / 2 + 44,
+      );
     }
 
     function drawGameOver(ctx, g) {
@@ -344,7 +441,11 @@ window.__ModuleLoader__.load({
 
       ctx.fillStyle = 'rgba(232, 236, 245, ' + blink.toFixed(3) + ')';
       ctx.font = '700 14px ' + MONO;
-      ctx.fillText(tk('playAgain'), W / 2, H / 2 + 62);
+      ctx.fillText(
+        touchUIFlag ? tk('playAgainTouch') : tk('playAgain'),
+        W / 2,
+        H / 2 + 62,
+      );
     }
 
     // ------------------------------------------------------------------
@@ -393,6 +494,9 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: hint/overlay wording only.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -518,6 +622,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -558,7 +663,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(

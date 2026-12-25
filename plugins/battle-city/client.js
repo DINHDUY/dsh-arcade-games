@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'battle-city.panel';
     const PANEL_ID = 'battle-city';
@@ -20,28 +20,115 @@ window.__ModuleLoader__.load({
         'panel.label': 'Battle City',
         title: 'Battle City',
         controls: 'Move: arrows / WASD · Fire: Space · Start: Enter',
+        controlsTouch: 'Tap ◀ ▲ ▼ ▶ to move · Tap FIRE to shoot / start',
         score: 'SCORE',
         lives: 'LIVES',
         level: 'STAGE',
         enemies: 'ENEMIES',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP FIRE TO START',
+        fireBtn: 'FIRE',
       },
 
       zh: {
         'panel.label': '坦克大战',
         title: '坦克大战',
         controls: '移动：方向键 / WASD · 开火：空格 · 开始：回车键',
+        controlsTouch: '点击 ◀ ▲ ▼ ▶ 移动 · 点击「开火」开火或开始',
         score: '分数',
         lives: '生命',
         level: '关卡',
         enemies: '敌军',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击「开火」开始',
+        fireBtn: '开火',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect tablets/phones and show an on-screen
+    // control bar (◀ ▲ ▼ ▶ movement taps writing the same g.dirOrder
+    // codes the keyboard pushes + a FIRE tap doing what Space does),
+    // make the canvas tappable to start from the menu / game-over
+    // screens, and switch hint wording. Keyboard input is never gated.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -50,6 +137,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ----------------------------------------------------------- geometry
     const TILE = 32;
@@ -919,7 +1008,7 @@ window.__ModuleLoader__.load({
             y: FY + FIELD / 2 + 4,
           },
           {
-            text: tk('pressStart'),
+            text: touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
             font: 'bold 15px "Courier New", monospace',
             color: (g.frame >> 4) % 2 === 0 ? '#ffd23e' : '#8a6d1a',
             y: FY + FIELD / 2 + 48,
@@ -940,7 +1029,7 @@ window.__ModuleLoader__.load({
             y: FY + FIELD / 2 + 4,
           },
           {
-            text: tk('pressStart'),
+            text: touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
             font: 'bold 14px "Courier New", monospace',
             color: (g.frame >> 4) % 2 === 0 ? '#ffd23e' : '#8a6d1a',
             y: FY + FIELD / 2 + 44,
@@ -962,6 +1051,11 @@ window.__ModuleLoader__.load({
     function BattleCityGame(props) {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Bridge from the on-screen touch controls into the game state.
+      const gameRef = useRef(null);
+      // Touch device auto-detection: control bar + hint wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -971,6 +1065,7 @@ window.__ModuleLoader__.load({
         if (!ctx) return undefined;
 
         const g = createGame();
+        gameRef.current = g;
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         let raf = 0;
         let last = performance.now();
@@ -1015,6 +1110,16 @@ window.__ModuleLoader__.load({
         };
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
+        // Touch: tapping the canvas starts from the menu / game-over
+        // screens (same as Enter). During play the on-screen FIRE
+        // button shoots, so canvas taps are ignored then.
+        const onCanvasPointerDown = (e) => {
+          if (g.state === 'menu' || g.state === 'gameover') {
+            e.preventDefault();
+            g.pressedEnter = true;
+          }
+        };
+        canvas.addEventListener('pointerdown', onCanvasPointerDown);
 
         const loop = (now) => {
           raf = requestAnimationFrame(loop);
@@ -1037,12 +1142,73 @@ window.__ModuleLoader__.load({
           ro.disconnect();
           window.removeEventListener('keydown', onKeyDown);
           window.removeEventListener('keyup', onKeyUp);
+          canvas.removeEventListener('pointerdown', onCanvasPointerDown);
         };
       }, []);
+
+      // ◀ ▲ ▼ ▶ are tap buttons writing the same g.dirOrder codes the
+      // keyboard pushes (Battle City steers by most-recent direction;
+      // pointer capture keeps multi-finger presses independent). FIRE
+      // taps do what Space does while playing and what Enter does on
+      // the menu / game-over screens. Keyboard input is never gated.
+      const dirProps = (keyCode) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (!g) return;
+          const i = g.dirOrder.indexOf(keyCode);
+          if (i >= 0) g.dirOrder.splice(i, 1);
+          g.dirOrder.push(keyCode);
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (!g) return;
+          const i = g.dirOrder.indexOf(keyCode);
+          if (i >= 0) g.dirOrder.splice(i, 1);
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (!g) return;
+          const i = g.dirOrder.indexOf(keyCode);
+          if (i >= 0) g.dirOrder.splice(i, 1);
+        },
+      });
+      const fireProps = {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (!g) return;
+          if (g.state === 'playing') g.fireQueued = true;
+          else g.pressedEnter = true;
+        },
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
 
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -1060,7 +1226,7 @@ window.__ModuleLoader__.load({
               flex: '0 0 auto',
             },
           },
-          tk('controls'),
+          touchUIFlag ? tk('controlsTouch') : tk('controls'),
         ),
         h(
           'div',
@@ -1085,9 +1251,92 @@ window.__ModuleLoader__.load({
               background: '#000',
               borderRadius: 4,
               imageRendering: 'pixelated',
+              // Touch-only: tap-to-start on the menu / game-over
+              // screens; keep page gestures from double-tap-zooming.
+              touchAction: 'manipulation',
             },
           }),
         ),
+        // Touch-only control bar: ◀ ▲ ▼ ▶ movement taps + FIRE tap.
+        // Hidden on desktop (arrows / WASD / Space / Enter remain the
+        // only inputs there). Keyboard input is never gated.
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...dirProps('ArrowLeft'),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▲',
+                    ...dirProps('ArrowUp'),
+                    style: ctlBtnStyle,
+                  },
+                  '▲',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▼',
+                    ...dirProps('ArrowDown'),
+                    style: ctlBtnStyle,
+                  },
+                  '▼',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...dirProps('ArrowRight'),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': tk('fireBtn'),
+                    ...fireProps,
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  tk('fireBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

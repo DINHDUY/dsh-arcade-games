@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'unblock-me.panel';
     const PANEL_ID = 'unblock-me';
@@ -20,96 +20,112 @@ window.__ModuleLoader__.load({
         'panel.label': 'Unblock Me',
         title: 'Unblock Me',
         controls: 'Drag: blocks · Keys: arrows + Space · Undo: Z · Reset: R',
+        controlsTouch: 'Drag: blocks · Tap to continue',
         level: 'LEVEL',
         moves: 'MOVES',
         best: 'BEST',
         youWin: 'YOU WIN!',
         gameOver: 'ALL LEVELS COMPLETE',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '滑块逃生',
         title: '滑块逃生',
         controls: '拖动：方块 · 按键：方向键 + 空格 · 撤销：Z · 重置：R',
+        controlsTouch: '拖动：方块 · 点击继续',
         level: '关卡',
         moves: '步数',
         best: '最佳',
         youWin: '你赢了！',
         gameOver: '全部关卡完成',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
 
       ja: {
         'panel.label': 'ブロック脱出',
         title: 'ブロック脱出',
         controls: 'ドラッグ：ブロック · キー：矢印 + スペース · 元に戻す：Z · リセット：R',
+        controlsTouch: 'ドラッグ：ブロック · タップで続行',
         level: 'レベル',
         moves: '手数',
         best: 'ベスト',
         youWin: '胜利！',
         gameOver: '全レベルクリア',
         pressStart: 'Enterキーで続行',
+        pressStartTouch: 'タップで続行',
       },
 
       es: {
         'panel.label': 'Unblock Me',
         title: 'Unblock Me',
         controls: 'Arrastrar: bloques · Teclas: flechas + Espacio · Deshacer: Z · Reiniciar: R',
+        controlsTouch: 'Arrastra: bloques · Toca para continuar',
         level: 'NIV',
         moves: 'MOVIM',
         best: 'RÉCORD',
         youWin: '¡GANASTE!',
         gameOver: 'TODOS LOS NIVELES COMPLETADOS',
         pressStart: 'PULSA INTRO PARA CONTINUAR',
+        pressStartTouch: 'TOCA PARA CONTINUAR',
       },
 
       fr: {
         'panel.label': 'Unblock Me',
         title: 'Unblock Me',
         controls: 'Glisser : blocs · Touches : flèches + Espace · Annuler : Z · Réinitialiser : R',
+        controlsTouch: 'Glisser : blocs · Appuyez pour continuer',
         level: 'NIV',
         moves: 'COUPS',
         best: 'RECORD',
         youWin: 'VOUS AVEZ GAGNÉ !',
         gameOver: 'TOUS LES NIVEAUX TERMINÉS',
         pressStart: 'APPUYEZ SUR ENTRÉE POUR CONTINUER',
+        pressStartTouch: 'APPUYEZ POUR CONTINUER',
       },
 
       de: {
         'panel.label': 'Unblock Me',
         title: 'Unblock Me',
         controls: 'Ziehen: Blöcke · Tasten: Pfeile + Leertaste · Rückgängig: Z · Neustart: R',
+        controlsTouch: 'Ziehen: Blöcke · Tippen zum Fortfahren',
         level: 'LEVEL',
         moves: 'ZÜGE',
         best: 'REKORD',
         youWin: 'DU HAST GEWONNEN!',
         gameOver: 'ALLE LEVEL ABSOLVIERT',
         pressStart: 'DRÜCKE ENTER, UM FORTZUF AHREN',
+        pressStartTouch: 'ZUM FORTFAHREN TIPPE',
       },
 
       ru: {
         'panel.label': 'Выход из плена',
         title: 'Выход из плена',
         controls: 'Перетаскивание: блоки · Клавиши: стрелки + Пробел · Отмена: Z · Сброс: R',
+        controlsTouch: 'Перетаскивание: блоки · Коснитесь для продолжения',
         level: 'УР.',
         moves: 'ХОДЫ',
         best: 'РЕКОРД',
         youWin: 'ПОБЕДА!',
         gameOver: 'ВСЕ УРОВНИ ПРОЙДЕНЫ',
         pressStart: 'НАЖМИТЕ ENTER, ЧТОБЫ ПРОДОЛЖИТЬ',
+        pressStartTouch: 'КОСНИТЕСЬ ЧТОБЫ ПРОДОЛЖИТЬ',
       },
 
       pt: {
         'panel.label': 'Unblock Me',
         title: 'Unblock Me',
         controls: 'Arrastar: blocos · Teclas: setas + Espaço · Desfazer: Z · Reiniciar: R',
+        controlsTouch: 'Arraste: blocos · Toque para continuar',
         level: 'NV',
         moves: 'MOVIM',
         best: 'RECORDE',
         youWin: 'VOCÊ VENCEU!',
         gameOver: 'TODOS OS NÍVEIS COMPLETOS',
         pressStart: 'PREMA ENTER PARA CONTINUAR',
+        pressStartTouch: 'TOQUE PARA CONTINUAR',
       },
     };
 
@@ -122,6 +138,93 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: blocks already drag via pointer events; the wave
+    // adds tap-to-start/continue on menu / won / done screens
+    // (previously keyboard-only) and wording variants. Multi-touch:
+    // drag state is a single slot, so a second finger's pointerdown
+    // is ignored while one drag is active (ownership gating) and
+    // move/release events are matched by pointerId. Auto-detected
+    // via ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Geometry. Logical canvas space is fixed; the view transform scales
     // it to fit the panel, so drawing code never touches device pixels.
@@ -508,11 +611,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, midY - 60);
         ctx.fillStyle = '#9fb3d1';
         ctx.font = '11px "Courier New", monospace';
-        ctx.fillText(tk('controls'), W / 2, midY - 10);
+        ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, midY - 10);
         if (blink) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 12px "Courier New", monospace';
-          ctx.fillText(tk('pressStart'), W / 2, midY + 50);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, midY + 50);
         }
       } else if (g.state === 'won') {
         ctx.fillStyle = '#4ade80';
@@ -528,7 +631,7 @@ window.__ModuleLoader__.load({
         if (blink) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 12px "Courier New", monospace';
-          ctx.fillText(tk('pressStart'), W / 2, midY + 85);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, midY + 85);
         }
       } else if (g.state === 'done') {
         ctx.fillStyle = '#ffd23e';
@@ -537,7 +640,7 @@ window.__ModuleLoader__.load({
         if (blink) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 12px "Courier New", monospace';
-          ctx.fillText(tk('pressStart'), W / 2, midY + 40);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, midY + 40);
         }
       }
     }
@@ -619,6 +722,9 @@ window.__ModuleLoader__.load({
     function UnblockMeGame() {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + tap-to-continue.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -734,7 +840,25 @@ window.__ModuleLoader__.load({
 
         const onPointerDown = (e) => {
           e.preventDefault();
+          // Tap-to-start/continue on menu / won / done screens (all
+          // pointer types — wave convention; previously keyboard-only).
+          if (g.state === 'menu') {
+            loadLevel(g, g.level);
+            return;
+          }
+          if (g.state === 'won') {
+            progress(g);
+            return;
+          }
+          if (g.state === 'done') {
+            g.level = 1;
+            loadLevel(g, 1);
+            return;
+          }
           if (g.state !== 'playing') return;
+          // One drag at a time: ignore extra fingers while a drag is
+          // active (single-slot drag state — ownership gating).
+          if (g.drag) return;
           const p = toLogical(e);
           const cx = Math.floor(p.x / CELL);
           const cy = Math.floor((p.y - HUD_H) / CELL);
@@ -758,6 +882,7 @@ window.__ModuleLoader__.load({
             off: 0,
             neg,
             pos,
+            pid: e.pointerId,
           };
           g.selected = i;
           try {
@@ -770,7 +895,7 @@ window.__ModuleLoader__.load({
 
         const onPointerMove = (e) => {
           e.preventDefault();
-          if (!g.drag) return;
+          if (!g.drag || e.pointerId !== g.drag.pid) return;
           const p = toLogical(e);
           const cur = g.drag.axis === 'x' ? p.x : p.y;
           const off = (cur - g.drag.start) / CELL;
@@ -780,7 +905,7 @@ window.__ModuleLoader__.load({
 
         const endDrag = (e) => {
           e.preventDefault();
-          if (!g.drag) return;
+          if (!g.drag || e.pointerId !== g.drag.pid) return;
           const snap = Math.round(g.drag.off);
           const i = g.drag.i;
           const axis = g.drag.axis;
@@ -846,7 +971,7 @@ window.__ModuleLoader__.load({
                 color: 'var(--dsw-alias-label-secondary)',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

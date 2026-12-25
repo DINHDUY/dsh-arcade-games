@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'life-game.panel';
     const PANEL_ID = 'life-game';
@@ -20,30 +20,126 @@ window.__ModuleLoader__.load({
         'panel.label': 'Game of Life',
         title: 'Conway\'s Game of Life',
         controls: 'Paint: click / drag · Erase: right-click or shift-click · Play/Pause: Space · Step: N or → · Clear: C · Random: R · Speed: + / −',
+        controlsTouch: 'Paint: tap / drag · Erase: hold, then drag · Sim: buttons below',
         generation: 'GEN',
         population: 'POP',
         play: 'PLAY',
         step: 'STEP',
+        random: 'RANDOM',
+        clear: 'CLEAR',
         youWin: 'MILESTONE REACHED',
         gameOver: 'EXTINCTION',
         pressStart: 'PRESS R FOR A NEW RANDOM WORLD',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
         'panel.label': '生命游戏',
         title: '康威生命游戏',
         controls: '绘制：点击 / 拖动 · 擦除：右键或 Shift+点击 · 播放/暂停：空格 · 单步：N 或 → · 清空：C · 随机：R · 速度：+ / −',
+        controlsTouch: '绘制：点击 / 拖动 · 擦除：按住后拖动 · 模拟：下方按钮',
         generation: '代数',
         population: '种群',
         play: '播放',
         step: '步进',
+        random: '随机',
+        clear: '清空',
         youWin: '达成里程碑',
         gameOver: '种群灭绝',
         pressStart: '按 R 开始新的随机世界',
+        pressStartTouch: '点击继续',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: paint-on-tap/drag and the win-overlay tap
+    // dismiss already follow pointer events (touchAction none
+    // pre-existing). The wave adds (a) touch gesture semantics
+    // (quick tap paints, hold-then-drag erases — replacing
+    // right-click/shift), (b) per-pointerId tracking so fingers
+    // stay independent, (c) tap-to-restart on the EXTINCTION
+    // overlay (no R key on a phone), (d) an on-screen control
+    // bar (play/pause, step, clear, random) because the sim
+    // controls were keyboard-only, and (e) touch wording
+    // variants. Keyboard input is never gated. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -52,6 +148,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. A 72x56 grid of 10px cells fills a 720x560 logical
@@ -269,7 +367,11 @@ window.__ModuleLoader__.load({
         if (blinkOn(g)) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 13px "Courier New", Courier, monospace';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 46);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 46,
+          );
         }
       } else if (g.overlay === 'gameover') {
         ctx.fillStyle = '#ff5560';
@@ -278,7 +380,11 @@ window.__ModuleLoader__.load({
         if (blinkOn(g)) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 13px "Courier New", Courier, monospace';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 30);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            H / 2 + 30,
+          );
         }
       }
     }
@@ -344,6 +450,22 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: gesture semantics, control
+      // bar and wording variants (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
+      // The simulation state lives in the canvas effect; the
+      // control bar reaches it through this ref.
+      const gameRef = useRef(null);
+      // Mirrors g.paused so the play/pause button label updates.
+      const [simPaused, setSimPaused] = useState(true);
+      useEffect(() => {
+        const timer = setInterval(() => {
+          const g = gameRef.current;
+          if (g) setSimPaused(g.paused);
+        }, 250);
+        return () => clearInterval(timer);
+      }, []);
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -352,6 +474,7 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -377,11 +500,22 @@ window.__ModuleLoader__.load({
         }
 
         // ------------------------------------------------------------------
-        // Pointer input: paint on click/drag, erase with right-click or
-        // shift-click. Painting is blocked while an overlay is showing.
+        // Pointer input: mouse paints on click/drag and erases with
+        // right-click or shift-click (unchanged). On touch devices:
+        // a quick tap paints, a hold erases (replacing right-click),
+        // and a drag paints from the first move past the tolerance.
+        // Per-pointerId tracking keeps fingers independent; a second
+        // finger's down/move/up never steals or aborts the painting
+        // finger's drag. Painting is blocked while an overlay is
+        // showing; the win overlay dismisses on tap and the
+        // EXTINCTION overlay restarts on tap (no R key on a phone).
         // ------------------------------------------------------------------
+        const HOLD_MS = 450;
+        const MOVE_TOL = 12;
         let painting = false;
         let eraseMode = false;
+        let paintPointerId = null;
+        const touchPresses = new Map();
         function cellFromEvent(e) {
           const r = canvas.getBoundingClientRect();
           const lx = ((e.clientX - r.left) / Math.max(1, r.width)) * W;
@@ -391,12 +525,18 @@ window.__ModuleLoader__.load({
           if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return null;
           return { x: cx, y: cy };
         }
-        function paint(e) {
+        function paint(e, erase) {
           if (g.overlay) return;
           const c = cellFromEvent(e);
           if (!c) return;
-          g.cells[idx(c.x, c.y)] = eraseMode ? 0 : 1;
+          g.cells[idx(c.x, c.y)] = erase ? 0 : 1;
           recount(g);
+        }
+        function beginPaint(e, erase) {
+          painting = true;
+          eraseMode = erase;
+          paintPointerId = e.pointerId;
+          paint(e, erase);
         }
         const onPointerDown = (e) => {
           if (g.overlay === 'win') {
@@ -405,10 +545,13 @@ window.__ModuleLoader__.load({
             g.paused = false;
             return;
           }
-          if (g.overlay === 'gameover') return;
+          if (g.overlay === 'gameover') {
+            // Touch: tap starts a new random world (there is no R
+            // key on a phone); mouse/keyboard keep the blocked flow.
+            if (e.pointerType === 'touch' && touchUIFlag) randomize(g);
+            return;
+          }
           e.preventDefault();
-          painting = true;
-          eraseMode = e.button === 2 || e.shiftKey;
           if (canvas.setPointerCapture) {
             try {
               canvas.setPointerCapture(e.pointerId);
@@ -416,14 +559,66 @@ window.__ModuleLoader__.load({
               // Capture is best-effort.
             }
           }
-          paint(e);
+          if (e.pointerType === 'touch' && touchUIFlag) {
+            // Deferred tap: quick release paints, hold erases,
+            // drag paints from the first move past the tolerance.
+            const entry = { x: e.clientX, y: e.clientY, timer: 0 };
+            entry.timer = setTimeout(() => {
+              touchPresses.delete(e.pointerId);
+              if (paintPointerId === null) beginPaint(e, true); // hold → erase drag
+            }, HOLD_MS);
+            touchPresses.set(e.pointerId, entry);
+            return;
+          }
+          if (paintPointerId !== null) return; // drag owned by another pointer
+          beginPaint(e, e.button === 2 || e.shiftKey);
         };
         const onPointerMove = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (entry) {
+            const dx = Math.abs(e.clientX - entry.x);
+            const dy = Math.abs(e.clientY - entry.y);
+            if (dx > MOVE_TOL || dy > MOVE_TOL) {
+              clearTimeout(entry.timer);
+              touchPresses.delete(e.pointerId);
+              if (paintPointerId === null) beginPaint(e, false); // drag → paint
+            }
+            return;
+          }
           if (!painting) return;
+          if (paintPointerId !== null && e.pointerId !== paintPointerId) return;
           e.preventDefault();
-          paint(e);
+          paint(e, eraseMode);
         };
-        const onPointerUp = () => {
+        const onPointerUp = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (entry) {
+            clearTimeout(entry.timer);
+            touchPresses.delete(e.pointerId);
+            const dx = Math.abs(e.clientX - entry.x);
+            const dy = Math.abs(e.clientY - entry.y);
+            if (
+              dx <= MOVE_TOL &&
+              dy <= MOVE_TOL &&
+              paintPointerId === null
+            ) {
+              paint(e, false); // quick tap paints the cell
+            }
+            return;
+          }
+          if (paintPointerId === null || e.pointerId !== paintPointerId) return;
+          paintPointerId = null;
+          painting = false;
+        };
+        const onPointerCancel = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (entry) {
+            clearTimeout(entry.timer);
+            touchPresses.delete(e.pointerId);
+            return;
+          }
+          if (paintPointerId === null || e.pointerId !== paintPointerId) return;
+          paintPointerId = null;
           painting = false;
         };
         const onContextMenu = (e) => {
@@ -517,6 +712,7 @@ window.__ModuleLoader__.load({
         canvas.addEventListener('pointerdown', onPointerDown);
         canvas.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerCancel);
         canvas.addEventListener('contextmenu', onContextMenu);
 
         return () => {
@@ -526,9 +722,64 @@ window.__ModuleLoader__.load({
           canvas.removeEventListener('pointerdown', onPointerDown);
           canvas.removeEventListener('pointermove', onPointerMove);
           window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerCancel);
           canvas.removeEventListener('contextmenu', onContextMenu);
         };
       }, []);
+
+      const ctlBtn = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
+      const pressBtn = (fn) => ({
+        type: 'button',
+        style: ctlBtn,
+        onPointerDown: (e) => {
+          e.preventDefault();
+          fn();
+        },
+      });
+      const doPlayPause = () => {
+        const g = gameRef.current;
+        if (!g) return;
+        if (g.overlay === 'win') {
+          g.overlay = null;
+          g.paused = false;
+          return;
+        }
+        if (g.overlay === 'gameover') {
+          randomize(g);
+          return;
+        }
+        g.paused = !g.paused;
+        setSimPaused(g.paused);
+      };
+      const doStep = () => {
+        const g = gameRef.current;
+        if (!g || g.overlay) return;
+        if (!g.paused) g.paused = true; // stepping pauses autoplay
+        g.pressed.step = true;
+      };
+      const doClear = () => {
+        const g = gameRef.current;
+        if (!g || g.overlay) return;
+        clearBoard(g);
+      };
+      const doRandom = () => {
+        const g = gameRef.current;
+        if (!g || g.overlay === 'win') return;
+        randomize(g);
+      };
 
       return h(
         'div',
@@ -573,7 +824,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            dev.touchUI ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(
@@ -603,6 +854,33 @@ window.__ModuleLoader__.load({
             },
           }),
         ),
+        dev.touchUI &&
+          h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 16px',
+                paddingBottom:
+                  'calc(10px + env(safe-area-inset-bottom, 0px))',
+                borderTop: '1px solid var(--dsw-alias-border-l1)',
+                background: 'var(--dsw-alias-bg-layer-1)',
+                flexShrink: 0,
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              },
+            },
+            h(
+              'button',
+              pressBtn(doPlayPause),
+              simPaused ? '▶ ' + t('play') : '❚❚',
+            ),
+            h('button', pressBtn(doStep), t('step')),
+            h('button', pressBtn(doClear), t('clear')),
+            h('button', pressBtn(doRandom), t('random')),
+          ),
       );
     }
 

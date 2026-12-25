@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'flow-free.panel';
     const PANEL_ID = 'flow-free';
@@ -21,26 +21,113 @@ window.__ModuleLoader__.load({
         'panel.label': 'Flow Free',
         title: 'Flow Free',
         controls: 'Drag between dots · Arrows + Space · R restart · N next',
+        controlsTouch: 'Drag between dots · Tap menus to continue · R restart · N next',
         level: 'LEVEL',
         moves: 'MOVES',
         connected: 'CONNECTED',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER FOR NEXT LEVEL',
+        pressStartTouch: 'TAP FOR NEXT LEVEL',
       },
 
       zh: {
         'panel.label': '连通管道',
         title: '连通管道',
         controls: '拖动连接同色圆点 · 方向键 + 空格 · R 重开 · N 下一关',
+        controlsTouch: '拖动连接同色圆点 · 点击菜单继续 · R 重开 · N 下一关',
         level: '关卡',
         moves: '步数',
         connected: '已连接',
         youWin: '通关成功！',
         gameOver: '游戏结束',
         pressStart: '按回车键进入下一关',
+        pressStartTouch: '点击进入下一关',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: drag-to-draw pipes and tap-anywhere menu/win
+    // overlays are pointer-native. The wave adds one multi-touch
+    // guard: only the finger that started a drag steers it (later
+    // fingers are ignored until it lifts), plus wording variants.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Locale translate; bound in apply(). Falls back to the key itself.
     let T = (key) => key;
@@ -51,6 +138,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. Logical canvas is 640x700; a 46px HUD strip sits
@@ -201,6 +290,7 @@ window.__ModuleLoader__.load({
         locked: [], // per color: bool, both endpoints connected
         pulse: [], // per color: frame of the completion pulse, -1 none
         drawing: null, // { color, anchor: {x,y}, mode: 'pointer'|'key' }
+        drawingPid: null, // pointerId steering the active pointer drag
         cursor: { x: 0, y: 0 },
       };
       loadLevel(g, 1);
@@ -666,13 +756,17 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 15px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, y + 24);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          y + 24,
+        );
       }
     }
 
     function drawMenu(ctx, g) {
       drawOverlay(ctx, g, tk('title').toUpperCase(), '#63dfe8', [
-        tk('controls'),
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
       ]);
     }
 
@@ -764,6 +858,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + the
+      // one-finger-at-a-time drag guard (input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -823,6 +921,10 @@ window.__ModuleLoader__.load({
           }
           const cell = eventCell(e);
           if (!cell) return;
+          // One pointer draws at a time: while a pointer drag is
+          // active, additional fingers are ignored (multi-touch
+          // safe — the steering finger keeps its drag).
+          if (g.drawing && g.drawing.mode === 'pointer') return;
           let started = false;
           const ep = endpointColorAt(g, cell.x, cell.y);
           if (ep >= 0) {
@@ -836,6 +938,7 @@ window.__ModuleLoader__.load({
             }
           }
           if (started) {
+            g.drawingPid = e.pointerId;
             try {
               canvas.setPointerCapture(e.pointerId);
             } catch {
@@ -845,7 +948,13 @@ window.__ModuleLoader__.load({
         };
 
         const onPointerMove = (e) => {
-          if (!g.drawing || g.drawing.mode !== 'pointer') return;
+          if (
+            !g.drawing ||
+            g.drawing.mode !== 'pointer' ||
+            e.pointerId !== g.drawingPid
+          ) {
+            return;
+          }
           e.preventDefault();
           const cell = eventCell(e);
           if (!cell) return;
@@ -853,9 +962,16 @@ window.__ModuleLoader__.load({
         };
 
         const onPointerUp = (e) => {
-          if (!g.drawing || g.drawing.mode !== 'pointer') return;
+          if (
+            !g.drawing ||
+            g.drawing.mode !== 'pointer' ||
+            e.pointerId !== g.drawingPid
+          ) {
+            return;
+          }
           e.preventDefault();
           g.drawing = null;
+          g.drawingPid = null;
           try {
             canvas.releasePointerCapture(e.pointerId);
           } catch {
@@ -992,7 +1108,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(

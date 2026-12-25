@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'sliding-puzzle.panel';
     const PANEL_ID = 'sliding-puzzle';
@@ -20,26 +20,115 @@ window.__ModuleLoader__.load({
         title: 'Sliding Puzzle',
         controls:
           'Click / arrows: slide · 1-3: size · Enter: start · R: retry · N: new board',
+        controlsTouch: 'Tap: slide · Size buttons: pick size · Tap elsewhere: start',
         moves: 'MOVES',
         time: 'TIME',
         size: 'SIZE',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
       zh: {
         'panel.label': '滑块拼图',
         title: '滑块拼图',
         controls:
           '点击/方向键：滑动 · 1-3：大小 · 回车：开始 · R：重开 · N：新局',
+        controlsTouch: '点击：滑动 · 大小按钮：选择 · 点击其他处：开始',
         moves: '步数',
         time: '时间',
         size: '大小',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: tiles slide on tap and menus advance on tap
+    // (pointer events + touchAction none pre-existing; the 120ms
+    // slide animation guard drops overlapping taps, so multi-touch
+    // needs no ownership gating). The wave adds (a) tap-elsewhere
+    // to start on touch (the menu otherwise only picks a size —
+    // touch-only addition, mouse keeps Enter), and (b) wording
+    // variants. Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Bound translator, replaced by the plugin entry once locale is ready.
     // tk() keeps drawing code safe even if binding ever fails.
@@ -51,6 +140,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. Logical canvas is 640x680; a 40px HUD strip sits
@@ -529,11 +620,19 @@ window.__ModuleLoader__.load({
       );
       ctx.fillStyle = '#7286a5';
       ctx.font = '12px system-ui, sans-serif';
-      ctx.fillText(tk('controls'), W / 2, 460);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        460,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, 520);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          520,
+        );
       }
     }
 
@@ -562,7 +661,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, 450);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          450,
+        );
       }
     }
 
@@ -663,6 +766,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-elsewhere-to-start and
+      // wording variants (slide input model otherwise unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -713,6 +820,7 @@ window.__ModuleLoader__.load({
           if (g.state === 'menu') {
             const idx = menuHit(p.lx, p.ly);
             if (idx >= 0) g.size = SIZES[idx];
+            else if (e.pointerType === 'touch' && touchUIFlag) startNew(g);
             return;
           }
           if (g.state === 'won') {

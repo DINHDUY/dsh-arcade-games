@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'tower-of-hanoi.panel';
     const PANEL_ID = 'tower-of-hanoi';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         title: 'Tower of Hanoi',
         controls:
           'Click a disk, then a peg · Keys: ←/→ pick peg, ↑ pick/drop, R undo, N restart',
+        controlsTouch: 'Tap a disk, then a peg · Menu: tap a level row',
         level: 'LEVEL',
         moves: 'MOVES',
         best: 'BEST',
@@ -28,6 +29,7 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'ILLEGAL MOVE',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
@@ -35,6 +37,7 @@ window.__ModuleLoader__.load({
         title: '汉诺塔',
         controls:
           '点击圆盘，再点击目标柱 · 按键：←/→ 选柱，↑ 拿起/放下，R 撤销，N 重开',
+        controlsTouch: '点击圆盘，再点击目标柱 · 菜单：点击关卡行',
         level: '关卡',
         moves: '步数',
         best: '最佳',
@@ -42,8 +45,93 @@ window.__ModuleLoader__.load({
         youWin: '你赢了！',
         gameOver: '非法移动',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击继续',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: tap-a-disk-then-tap-a-peg and tap-to-start /
+    // tap-to-advance overlays already follow pointer events
+    // (touchAction none pre-existing). The wave adds (a) held-disk
+    // pointer ownership: the floating disk only tracks the finger
+    // that picked it up (multi-touch safe; any finger may still
+    // drop), and (b) wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     // Locale translate; bound in apply(). Falls back to the key itself.
     let T = (key) => key;
@@ -54,6 +142,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry (logical canvas units).
@@ -110,6 +200,9 @@ window.__ModuleLoader__.load({
         flash: null, // { peg, t } — illegal-move red flash / shake
         winT: 0, // frames elapsed in the win overlay (auto-advance timer)
         pointer: { x: 0, y: 0, active: false },
+        // pointerId of the finger currently holding a disk (null =
+        // unowned: mouse/keyboard pick — tracks any pointer).
+        heldPid: null,
       };
       // Decorative board behind the start menu.
       for (let s = g.n; s >= 1; s--) g.pegs[0].push(s);
@@ -444,12 +537,20 @@ window.__ModuleLoader__.load({
 
       ctx.fillStyle = '#8fa2c0';
       ctx.font = '13px ui-monospace, Menlo, Consolas, monospace';
-      ctx.fillText(tk('controls'), W / 2, topY + MENU_LEVELS * rowH + 26);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        topY + MENU_LEVELS * rowH + 26,
+      );
 
       if (blinkOn(g, 30)) {
         ctx.fillStyle = '#e8eef8';
         ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, H - 52);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H - 52,
+        );
       }
       ctx.textAlign = 'left';
     }
@@ -477,7 +578,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g, 30)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 16px ui-monospace, Menlo, Consolas, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, 320);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          320,
+        );
       }
       ctx.textAlign = 'left';
     }
@@ -547,6 +652,10 @@ window.__ModuleLoader__.load({
     function TowerOfHanoiGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: held-disk pointer ownership
+      // and wording variants (pick/drop input model unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -598,9 +707,16 @@ window.__ModuleLoader__.load({
         function onPointerDown(e) {
           e.preventDefault();
           const pos = eventPos(e);
-          g.pointer.x = pos.x;
-          g.pointer.y = pos.y;
-          g.pointer.active = true;
+          // The floating held disk only tracks the finger that
+          // picked it up; any finger may still drop it. Unowned
+          // picks (mouse/keyboard) track freely.
+          if (
+            !(g.held != null && g.heldPid != null && g.heldPid !== e.pointerId)
+          ) {
+            g.pointer.x = pos.x;
+            g.pointer.y = pos.y;
+            g.pointer.active = true;
+          }
 
           if (g.state === 'menu') {
             // Click a level row to start that level.
@@ -632,15 +748,19 @@ window.__ModuleLoader__.load({
           if (!len) return;
           const topY = BASE_Y - DISK_H * len;
           if (pos.y >= topY - 26 && pos.y <= BASE_Y + 14) {
-            pickTop(g, p);
+            if (pickTop(g, p)) g.heldPid = e.pointerId;
           }
         }
 
         function onPointerMove(e) {
-          const pos = eventPos(e);
-          g.pointer.x = pos.x;
-          g.pointer.y = pos.y;
-          g.pointer.active = true;
+          if (
+            !(g.held != null && g.heldPid != null && g.heldPid !== e.pointerId)
+          ) {
+            const pos = eventPos(e);
+            g.pointer.x = pos.x;
+            g.pointer.y = pos.y;
+            g.pointer.active = true;
+          }
         }
 
         function onPointerLeave() {
@@ -698,7 +818,10 @@ window.__ModuleLoader__.load({
               break;
             case 'ArrowUp':
               if (g.held) tryDrop(g, g.cursor);
-              else pickTop(g, g.cursor);
+              else {
+                pickTop(g, g.cursor);
+                g.heldPid = null; // keyboard pick: unowned
+              }
               break;
             case 'KeyR':
               undo(g);
@@ -799,7 +922,7 @@ window.__ModuleLoader__.load({
                 textOverflow: 'ellipsis',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         // Canvas area.

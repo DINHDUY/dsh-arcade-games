@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'asteroids.panel';
     const PANEL_ID = 'asteroids';
@@ -20,26 +20,112 @@ window.__ModuleLoader__.load({
         'panel.label': 'Asteroids',
         title: 'Asteroids',
         controls: 'Rotate: ← / → or A / D · Thrust: ↑ or W · Fire & Start: Space',
+        controlsTouch: 'Hold ◀ ▶ to turn · Hold ▲ to thrust · Tap FIRE to shoot / start',
         score: 'SCORE',
         lives: 'LIVES',
         wave: 'WAVE',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS SPACE TO START',
+        pressStartTouch: 'TAP FIRE TO START',
+        fireBtn: 'FIRE',
       },
 
       zh: {
         'panel.label': '小行星',
         title: '小行星',
         controls: '旋转：← / → 或 A / D · 加速：↑ 或 W · 开火与开始：空格键',
+        controlsTouch: '按住 ◀ ▶ 转向 · 按住 ▲ 加速 · 点击「开火」射击或开始',
         score: '分数',
         lives: '生命',
         wave: '波次',
         gameOver: '游戏结束',
         pressStart: '按空格键开始',
+        pressStartTouch: '点击「开火」开始',
+        fireBtn: '开火',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect tablets/phones and show an on-screen
+    // control bar (◀ ▶ turn holds, ▲ thrust hold, FIRE tap) writing the
+    // same g.held / wantFire / wantStart flags the keyboard sets, plus
+    // touch wording for the hints. Keyboard input is never gated.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -48,6 +134,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Board geometry (logical canvas units).
     const W = 720;
@@ -433,7 +521,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px ' + MONO;
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 45);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H / 2 + 45,
+        );
       }
     }
 
@@ -450,7 +542,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px ' + MONO;
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 45);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H / 2 + 45,
+        );
       }
     }
 
@@ -514,9 +610,20 @@ window.__ModuleLoader__.load({
     }
 
     function AsteroidsGame(props) {
-      const t = props.inject ? props.inject.t : (key) => key;
+      // Resolve the locale function from whichever props shape the host
+      // provides (spread inject(), nested inject, or none), falling
+      // back to the built-in English dictionary.
+      const t =
+        (props && props.inject && typeof props.inject.t === 'function' && props.inject.t) ||
+        (props && typeof props.t === 'function' && props.t) ||
+        ((key) => DICTS.en[key] || key);
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Bridge from the on-screen touch controls into the game state.
+      const gameRef = useRef(null);
+      // Touch device auto-detection: control bar + hint wording.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -524,6 +631,7 @@ window.__ModuleLoader__.load({
         if (!canvas || !wrap) return undefined;
         const ctx = canvas.getContext('2d');
         const g = createGame();
+        gameRef.current = g;
 
         // Letterbox scale, capped device pixel ratio, viewport fallback
         // when the wrapper has no measured size yet.
@@ -599,9 +707,61 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      // ◀ ▶ ▲ are hold buttons writing the same g.held flags the
+      // keyboard sets (pointer capture keeps the hold alive when a
+      // finger slides off). FIRE taps set wantFire / wantStart exactly
+      // like Space. Keyboard input is never gated.
+      const holdProps = (keyCode) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (g) g.held[keyCode] = true;
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (g) g.held[keyCode] = false;
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (g) g.held[keyCode] = false;
+        },
+      });
+      const fireProps = {
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (!g) return;
+          if (g.state === 'playing') g.wantFire = true;
+          else g.wantStart = true;
+        },
+      };
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
+
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -630,7 +790,7 @@ window.__ModuleLoader__.load({
           h(
             'span',
             { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(
@@ -655,9 +815,84 @@ window.__ModuleLoader__.load({
               borderRadius: 4,
               background: '#000',
               boxShadow: '0 0 0 1px var(--dsw-alias-border-l1)',
+              // Touch-only: keep page gestures from double-tap-zooming
+              // the play field; the control bar handles all touch input.
+              touchAction: 'manipulation',
             },
           }),
         ),
+        // Touch-only control bar: ◀ ▶ turn holds + ▲ thrust hold + FIRE
+        // tap. Hidden on desktop (arrows / A D / W / Space remain the
+        // only inputs there). Hold buttons write the same g.held flags
+        // the keyboard sets; FIRE taps set wantFire / wantStart exactly
+        // like Space. Keyboard input is never gated.
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...holdProps('ArrowLeft'),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...holdProps('ArrowRight'),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▲',
+                    ...holdProps('ArrowUp'),
+                    style: ctlBtnStyle,
+                  },
+                  '▲',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('fireBtn'),
+                    ...fireProps,
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('fireBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

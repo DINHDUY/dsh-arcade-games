@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'reversi.panel';
     const PANEL_ID = 'reversi';
@@ -19,22 +19,26 @@ window.__ModuleLoader__.load({
         'panel.label': 'Reversi',
         title: 'Reversi',
         controls: 'Click: place a disc · R: restart',
+        controlsTouch: 'Tap: place a disc · Tap to restart',
         yourTurn: 'YOUR TURN',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         draw: 'DRAW',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '黑白棋',
         title: '黑白棋',
         controls: '点击：落子 · R 键：重新开始',
+        controlsTouch: '点按：落子 · 点击重新开始',
         yourTurn: '轮到你',
         youWin: '你赢了',
         gameOver: '游戏结束',
         draw: '平局',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -47,6 +51,93 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: disc placement already took pointer taps and is
+    // busy/turn-gated (first tap starts the move animation, later
+    // taps in the same tick hit the guard — natively multi-touch
+    // safe). The wave adds tap-to-start on menu / tap-to-restart on
+    // game-over (all pointer types — wave convention; keyboard-only
+    // before) plus wording variants. Auto-detected via ontouchstart
+    // / maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ----- Geometry ---------------------------------------------------
     const CELL = 56; // logical pixels per board cell
@@ -462,11 +553,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, HUD_H + 150);
       ctx.fillStyle = '#9aa7bd';
       ctx.font = '13px sans-serif';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 195);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, HUD_H + 195);
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 250);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, HUD_H + 250);
       }
     }
 
@@ -493,7 +584,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 250);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, HUD_H + 250);
       }
     }
 
@@ -547,6 +638,9 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const gRef = useRef(null);
+      // Touch device auto-detection: tap-to-start wording.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -580,7 +674,14 @@ window.__ModuleLoader__.load({
 
         const onPointer = (e) => {
           e.preventDefault();
-          if (g.state !== 'playing' || g.busy || g.turn !== BLACK) return;
+          // Tap-to-start (menu) / tap-to-restart (game over) — all
+          // pointer types, wave convention (keyboard-only before).
+          // Reuses the keyboard confirm path (pressedStart).
+          if (g.state !== 'playing') {
+            g.pressedStart = true;
+            return;
+          }
+          if (g.busy || g.turn !== BLACK) return;
           const rect = canvas.getBoundingClientRect();
           const px = (e.clientX - rect.left) / scale;
           const py = (e.clientY - rect.top) / scale;
@@ -668,7 +769,8 @@ window.__ModuleLoader__.load({
             },
           },
           h('span', { style: { fontWeight: 700, fontSize: 15, color: 'var(--dsw-alias-label-primary, #e8eefc)' } }, tk('panel.label')),
-          h('span', null, tk('controls')),
+          h('span', null, touchUIFlag ? tk('controlsTouch') : tk('controls')),
+          
         ),
         h('div', { style: { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 0 } },
           h('canvas', {

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'fishing.panel';
     const PANEL_ID = 'fishing';
@@ -20,22 +20,26 @@ window.__ModuleLoader__.load({
         'panel.label': 'Fishing',
         title: 'Fishing',
         controls: 'Hold / Click / Space: drop hook · R: restart',
+        controlsTouch: 'Hold: drop hook · Tap to start / restart',
         score: 'SCORE',
         time: 'TIME',
         youWin: 'YOU WIN!',
         gameOver: 'TIME UP',
         pressStart: 'PRESS ENTER OR CLICK TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '钓鱼',
         title: '钓鱼',
         controls: '按住 / 点击 / 空格：放下鱼钩 · R：重新开始',
+        controlsTouch: '按住：放下鱼钩 · 点击开始 / 重新开始',
         score: '分数',
         time: '时间',
         youWin: '你赢了！',
         gameOver: '时间到',
         pressStart: '按回车或点击开始',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -48,6 +52,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: hold-to-drop-hook (pointerdown/up) and
+    // menu/youwin/gameover taps (start/restart) already existed;
+    // the wave adds wording variants only. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants (logical canvas units)
@@ -541,11 +629,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, H / 2 - 70);
       ctx.font = '14px "Courier New", Courier, monospace';
       ctx.fillStyle = '#b9c4dd';
-      ctx.fillText(tk('controls'), W / 2, H / 2 - 20);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 - 20);
       ctx.font = 'bold 13px "Courier New", Courier, monospace';
       ctx.fillStyle = '#ffe08a';
       if (blinkOn(g)) {
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 40);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 40);
       }
     }
 
@@ -562,7 +650,7 @@ window.__ModuleLoader__.load({
       ctx.font = 'bold 13px "Courier New", Courier, monospace';
       ctx.fillStyle = '#7ef0d4';
       if (blinkOn(g)) {
-        ctx.fillText(tk('pressStart'), W / 2, H / 2 + 40);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 40);
       }
     }
 
@@ -639,6 +727,11 @@ window.__ModuleLoader__.load({
     function FishingGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Hold-to-
+      // drop-hook (pointerdown/up) and menu/youwin/gameover taps
+      // (start/restart) already existed; only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -776,7 +869,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            props.t('controls'),
+            touchUIFlag ? tk('controlsTouch') : props.t('controls'),
           ),
         ),
         // Canvas wrapper.

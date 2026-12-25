@@ -39,6 +39,12 @@ window.__ModuleLoader__.load({
 			'game.retry': 'Click or press Space to play again',
 			'game.wavecleared': 'WAVE CLEARED',
 			'game.controls': '← → move · Space fire · P pause · M mute',
+			'game.controlsTouch': '◀ ▶ buttons move · FIRE fires',
+			'game.retryTouch': 'Tap to play again',
+			'game.resumeTouch': 'Tap Resume to continue',
+			'game.pauseBtn': 'Pause',
+			'game.resumeBtn': 'Resume',
+			'game.fireBtn': 'FIRE',
 			'game.mute': 'Mute',
 			'game.unmute': 'Unmute',
 		};
@@ -57,6 +63,12 @@ window.__ModuleLoader__.load({
 				'game.retry': '点击或按空格键重新开始',
 				'game.wavecleared': '波次清除',
 				'game.controls': '← → 移动 · 空格 射击 · P 暂停 · M 静音',
+				'game.controlsTouch': '◀ ▶ 按钮移动 · FIRE 射击',
+				'game.retryTouch': '点击重新开始',
+				'game.resumeTouch': '点击“继续”恢复游戏',
+				'game.pauseBtn': '暂停',
+				'game.resumeBtn': '继续',
+				'game.fireBtn': '射击',
 				'game.mute': '静音',
 				'game.unmute': '取消静音',
 			},
@@ -73,6 +85,12 @@ window.__ModuleLoader__.load({
 				'game.retry': 'クリックまたはスペースキーで再スタート',
 				'game.wavecleared': 'ウェーブクリア！',
 				'game.controls': '← → 移動 · スペース 撃つ · P 一時停止 · M ミュート',
+				'game.controlsTouch': '◀ ▶ ボタンで移動 · FIRE で撃つ',
+				'game.retryTouch': 'タップでもう一度プレイ',
+				'game.resumeTouch': '「再開」をタップで続行',
+				'game.pauseBtn': '一時停止',
+				'game.resumeBtn': '再開',
+				'game.fireBtn': '撃つ',
 				'game.mute': 'ミュート',
 				'game.unmute': 'ミュート解除',
 			},
@@ -89,6 +107,12 @@ window.__ModuleLoader__.load({
 				'game.retry': 'Haz clic o pulsa Espacio para volver a jugar',
 				'game.wavecleared': '¡Oleada superada!',
 				'game.controls': '← → mover · Espacio disparar · P pausa · M silenciar',
+				'game.controlsTouch': 'Botones ◀ ▶ para mover · FIRE dispara',
+				'game.retryTouch': 'Toca para volver a jugar',
+				'game.resumeTouch': 'Toca Reanudar para continuar',
+				'game.pauseBtn': 'Pausa',
+				'game.resumeBtn': 'Reanudar',
+				'game.fireBtn': 'DISPARAR',
 				'game.mute': 'Silenciar',
 				'game.unmute': 'Activar el sonido',
 			},
@@ -105,6 +129,12 @@ window.__ModuleLoader__.load({
 				'game.retry': 'Cliquez ou appuyez sur Espace pour rejouer',
 				'game.wavecleared': 'Vague terminée',
 				'game.controls': '← → bouger · Espace tirer · P pause · M muet',
+				'game.controlsTouch': 'Boutons ◀ ▶ pour bouger · FIRE tire',
+				'game.retryTouch': 'Appuyez pour rejouer',
+				'game.resumeTouch': 'Appuyez sur Reprendre pour continuer',
+				'game.pauseBtn': 'Pause',
+				'game.resumeBtn': 'Reprendre',
+				'game.fireBtn': 'TIRER',
 				'game.mute': 'Couper le son',
 				'game.unmute': 'Activer le son',
 			},
@@ -121,6 +151,12 @@ window.__ModuleLoader__.load({
 				'game.retry': 'Klicke oder drücke Leertaste für einen Neustart',
 				'game.wavecleared': 'Welle überstanden!',
 				'game.controls': '← → bewegen · Leertaste feuern · P Pause · M stumm',
+				'game.controlsTouch': '◀ ▶ Tasten bewegen · FIRE feuert',
+				'game.retryTouch': 'Zum Neustart tippen',
+				'game.resumeTouch': 'Tippe auf Fortsetzen',
+				'game.pauseBtn': 'Pause',
+				'game.resumeBtn': 'Fortsetzen',
+				'game.fireBtn': 'FEUER',
 				'game.mute': 'Stumm',
 				'game.unmute': 'Ton an',
 			},
@@ -137,6 +173,12 @@ window.__ModuleLoader__.load({
 				'game.retry': 'Нажмите пробел или щёлкните, чтобы сыграть снова',
 				'game.wavecleared': 'Волна пройдена!',
 				'game.controls': '← → движение · Пробел — огонь · P — пауза · M — звук',
+				'game.controlsTouch': 'Кнопки ◀ ▶ — движение · FIRE — огонь',
+				'game.retryTouch': 'Коснитесь, чтобы начать заново',
+				'game.resumeTouch': 'Коснитесь «Продолжить»',
+				'game.pauseBtn': 'Пауза',
+				'game.resumeBtn': 'Продолжить',
+				'game.fireBtn': 'ОГОНЬ',
 				'game.mute': 'Выключить звук',
 				'game.unmute': 'Включить звук',
 			},
@@ -153,10 +195,96 @@ window.__ModuleLoader__.load({
 				'game.retry': 'Clique ou pressione Espaço para jogar novamente',
 				'game.wavecleared': 'Onda concluída!',
 				'game.controls': '← → mover · Espaço atirar · P pausar · M silenciar',
+				'game.controlsTouch': 'Botões ◀ ▶ movem · FIRE atira',
+				'game.retryTouch': 'Toque para jogar de novo',
+				'game.resumeTouch': 'Toque em Retomar para continuar',
+				'game.pauseBtn': 'Pausa',
+				'game.resumeBtn': 'Retomar',
+				'game.fireBtn': 'ATIRAR',
 				'game.mute': 'Silenciar',
 				'game.unmute': 'Ativar o som',
 			},
 		};
+
+		// ------------------------------------------------------------------
+		// Touch support: auto-detect touch devices (phones / tablets). On
+		// touch devices an on-screen ◀ ▶ + FIRE control bar and a header
+		// pause button appear and hints switch to tap wording; keyboard
+		// input (arrows / WASD / Space / P / M) always stays active.
+		// Re-checks on resize / orientation / pointer changes.
+		// ------------------------------------------------------------------
+		function touchCapable() {
+			if (typeof window === 'undefined') return false;
+			if ('ontouchstart' in window) return true;
+			return (
+				typeof navigator !== 'undefined' &&
+				(navigator.maxTouchPoints || 0) > 0
+			);
+		}
+
+		function readDeviceInfo(el) {
+			if (typeof window === 'undefined') {
+				return {
+					touch: false,
+					coarse: false,
+					phone: false,
+					tablet: false,
+					touchUI: false,
+					panelW: 1280,
+				};
+			}
+			const touch = touchCapable();
+			const coarse = window.matchMedia
+				? window.matchMedia('(pointer: coarse)').matches
+				: false;
+			const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+			const touchUI = touch || coarse;
+			return {
+				touch,
+				coarse,
+				panelW,
+				touchUI,
+				phone: touchUI && panelW < 600,
+				tablet: touchUI && panelW >= 600,
+			};
+		}
+
+		function useDeviceInfo() {
+			const rootRef = React.useRef(null);
+			const [info, setInfo] = React.useState(() => readDeviceInfo(null));
+			React.useEffect(() => {
+				if (typeof window === 'undefined') return undefined;
+				const update = () => setInfo(readDeviceInfo(rootRef.current));
+				const mqs = [];
+				if (window.matchMedia) {
+					const mq = window.matchMedia('(pointer: coarse)');
+					mqs.push(mq);
+					if (mq.addEventListener) mq.addEventListener('change', update);
+					else if (mq.addListener) mq.addListener(update);
+				}
+				window.addEventListener('resize', update);
+				window.addEventListener('orientationchange', update);
+				let ro = null;
+				if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+					ro = new ResizeObserver(update);
+					ro.observe(rootRef.current);
+				}
+				return () => {
+					for (const mq of mqs) {
+						if (mq.removeEventListener) {
+							mq.removeEventListener('change', update);
+						} else if (mq.removeListener) {
+							mq.removeListener(update);
+						}
+					}
+					window.removeEventListener('resize', update);
+					window.removeEventListener('orientationchange', update);
+					if (ro) ro.disconnect();
+				};
+				// eslint-disable-next-line react-hooks/exhaustive-deps
+			}, []);
+			return { ...info, rootRef };
+		}
 
 		// ------------------------------------------------------------------
 		// Sprite bitmaps (string rows, 'X' = pixel on).
@@ -570,10 +698,17 @@ window.__ModuleLoader__.load({
 			const [wave, setWave] = React.useState(1);
 			const [lives, setLives] = React.useState(3);
 			const [muted, setMuted] = React.useState(readMuted);
+			const [pausedUI, setPausedUI] = React.useState(false);
 			const soundRef = React.useRef(null);
 			if (!soundRef.current) soundRef.current = makeSound();
 			const stateRef = React.useRef(null);
 			if (!stateRef.current) stateRef.current = createState();
+			// Touch device auto-detection + bridge for the touch-only
+			// header pause button and on-screen control bar.
+			const dev = useDeviceInfo();
+			const devRef = React.useRef(dev);
+			devRef.current = dev;
+			const ctlRef = React.useRef(null);
 
 			React.useEffect(() => {
 				const canvas = canvasRef.current;
@@ -952,7 +1087,7 @@ window.__ModuleLoader__.load({
 				}
 
 				// --- UI sync -------------------------------------------------------
-				const uiCache = { score: -1, best: -1, wave: -1, lives: -1 };
+				const uiCache = { score: -1, best: -1, wave: -1, lives: -1, paused: false };
 				function syncUi() {
 					if (st.score !== uiCache.score) {
 						uiCache.score = st.score;
@@ -969,6 +1104,10 @@ window.__ModuleLoader__.load({
 					if (st.lives !== uiCache.lives) {
 						uiCache.lives = st.lives;
 						setLives(st.lives);
+					}
+					if (st.paused !== uiCache.paused) {
+						uiCache.paused = st.paused;
+						setPausedUI(st.paused);
 					}
 				}
 
@@ -992,7 +1131,13 @@ window.__ModuleLoader__.load({
 						ctx2d.fillText(t('game.ready'), W / 2, 124);
 						ctx2d.fillStyle = 'rgba(255, 255, 255, 0.55)';
 						ctx2d.font = '7px monospace';
-						ctx2d.fillText(t('game.controls'), W / 2, 140);
+						ctx2d.fillText(
+							devRef.current.touchUI
+								? t('game.controlsTouch')
+								: t('game.controls'),
+							W / 2,
+							140,
+						);
 					} else if (st.phase === 'waveclear') {
 						ctx2d.fillStyle = '#33ff66';
 						ctx2d.font = 'bold 11px monospace';
@@ -1010,7 +1155,13 @@ window.__ModuleLoader__.load({
 						if (st.time - st.gameOverAt > 0.8) {
 							ctx2d.fillStyle = 'rgba(255, 255, 255, 0.7)';
 							ctx2d.font = '7px monospace';
-							ctx2d.fillText(t('game.retry'), W / 2, 142);
+							ctx2d.fillText(
+								devRef.current.touchUI
+									? t('game.retryTouch')
+									: t('game.retry'),
+								W / 2,
+								142,
+							);
 						}
 					}
 					if (st.paused) {
@@ -1021,7 +1172,13 @@ window.__ModuleLoader__.load({
 						ctx2d.fillText(t('game.paused'), W / 2, 120);
 						ctx2d.fillStyle = 'rgba(255, 255, 255, 0.7)';
 						ctx2d.font = '7px monospace';
-						ctx2d.fillText(t('game.resume'), W / 2, 134);
+						ctx2d.fillText(
+							devRef.current.touchUI
+								? t('game.resumeTouch')
+								: t('game.resume'),
+							W / 2,
+							134,
+						);
 					}
 				}
 				function draw() {
@@ -1192,6 +1349,25 @@ window.__ModuleLoader__.load({
 				resize();
 				const ro = new ResizeObserver(resize);
 				ro.observe(wrap);
+				// Bridge for the touch-only on-screen controls + pause button
+				// (render scope). Writes into the same state the keyboard
+				// handlers use; keyboard input is never gated.
+				ctlRef.current = {
+					keys: st.keys,
+					fireOrStart() {
+						sound.unlock();
+						if (st.phase === 'gameover' && st.time - st.gameOverAt > 0.8) {
+							newGame();
+						} else {
+							fire();
+						}
+					},
+					togglePause() {
+						if (st.phase === 'playing' || st.phase === 'ready') {
+							st.paused = !st.paused;
+						}
+					},
+				};
 				window.addEventListener('keydown', onKeyDown);
 				window.addEventListener('keyup', onKeyUp);
 				canvas.addEventListener('pointerdown', onPointerDown);
@@ -1220,9 +1396,56 @@ window.__ModuleLoader__.load({
 				setMuted(sound.muted);
 			}
 
+			// --- touch-only on-screen controls ---------------------------------
+			// Hold buttons write into the same st.keys flags the keyboard sets;
+			// pointer capture keeps the hold alive when a finger slides off,
+			// and every button tracks its own pointerId, so moving + firing
+			// with two fingers at once works. Keyboard input is never gated.
+			const holdProps = (keyName) => ({
+				onPointerDown: (e) => {
+					e.preventDefault();
+					const el = e.currentTarget;
+					if (el.setPointerCapture) {
+						try {
+							el.setPointerCapture(e.pointerId);
+						} catch (err) {
+							// capture unsupported; pointerup/cancel still release
+						}
+					}
+					if (ctlRef.current) ctlRef.current.keys[keyName] = true;
+				},
+				onPointerUp: () => {
+					if (ctlRef.current) ctlRef.current.keys[keyName] = false;
+				},
+				onPointerCancel: () => {
+					if (ctlRef.current) ctlRef.current.keys[keyName] = false;
+				},
+			});
+			const fireProps = {
+				onPointerDown: (e) => {
+					e.preventDefault();
+					if (ctlRef.current) ctlRef.current.fireOrStart();
+				},
+			};
+			const ctlBtnStyle = {
+				border: '1px solid var(--dsw-alias-border-l1)',
+				background: 'transparent',
+				color: 'inherit',
+				borderRadius: 8,
+				minWidth: 44,
+				minHeight: 44,
+				fontSize: 15,
+				cursor: 'pointer',
+				touchAction: 'manipulation',
+				userSelect: 'none',
+				WebkitUserSelect: 'none',
+				padding: '0 10px',
+			};
+
 			return h(
 				'div',
 				{
+					ref: dev.rootRef,
 					style: {
 						display: 'flex',
 						flexDirection: 'column',
@@ -1287,6 +1510,33 @@ window.__ModuleLoader__.load({
 							},
 							muted ? t('game.unmute') : t('game.mute'),
 						),
+						// Touch-only pause button: tablets/phones have no P
+						// key. Keyboard users keep the P shortcut as before.
+						dev.touchUI
+							? h(
+									'button',
+									{
+										type: 'button',
+										onClick: () => {
+											if (ctlRef.current) {
+												ctlRef.current.togglePause();
+											}
+										},
+										style: {
+											border: '1px solid var(--dsw-alias-border-l1)',
+											background: 'transparent',
+											color: 'inherit',
+											borderRadius: 6,
+											padding: '2px 10px',
+											fontSize: 12,
+											cursor: 'pointer',
+											touchAction: 'manipulation',
+											whiteSpace: 'nowrap',
+										},
+									},
+									pausedUI ? t('game.resumeBtn') : t('game.pauseBtn'),
+								)
+							: null,
 					),
 				),
 				h(
@@ -1304,10 +1554,71 @@ window.__ModuleLoader__.load({
 							height: '100%',
 							display: 'block',
 							cursor: 'pointer',
-							touchAction: 'manipulation',
+							// Keep page gestures from stealing taps on the
+							// game surface; mouse behavior unaffected.
+							touchAction: 'none',
 						},
 					}),
 				),
+				// Touch-only control bar: ◀ ▶ move + FIRE. Hidden on desktop
+				// (arrows / WASD / Space remain the only inputs there).
+				dev.touchUI
+					? h(
+							'div',
+							{
+								style: {
+									display: 'flex',
+									alignItems: 'center',
+									gap: 10,
+									padding: '10px 16px',
+									paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+									borderTop: '1px solid var(--dsw-alias-border-l1)',
+									background: 'var(--dsw-alias-bg-layer-1)',
+									flexShrink: 0,
+									userSelect: 'none',
+									WebkitUserSelect: 'none',
+								},
+							},
+							h(
+								'div',
+								{ style: { display: 'flex', gap: 8 } },
+								h(
+									'button',
+									{
+										type: 'button',
+										'aria-label': '◀',
+										...holdProps('left'),
+										style: ctlBtnStyle,
+									},
+									'◀',
+								),
+								h(
+									'button',
+									{
+										type: 'button',
+										'aria-label': '▶',
+										...holdProps('right'),
+										style: ctlBtnStyle,
+									},
+									'▶',
+								),
+							),
+							h(
+								'div',
+								{ style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+								h(
+									'button',
+									{
+										type: 'button',
+										'aria-label': t('game.fireBtn'),
+										...fireProps,
+										style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+									},
+									t('game.fireBtn'),
+								),
+							),
+						)
+					: null,
 			);
 		}
 

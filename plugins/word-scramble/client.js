@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'word-scramble.panel';
     const PANEL_ID = 'word-scramble';
@@ -20,6 +20,8 @@ window.__ModuleLoader__.load({
         title: 'Word Scramble',
         controls:
           'Click or type letters · Enter: submit · Backspace: undo · Tab: skip · Shift+S: shuffle · Shift+R: restart',
+        controlsTouch:
+          'Tap letters to place · Tap placed letters to undo · Tap SKIP or SHUFFLE · Tap to start',
         score: 'SCORE',
         round: 'ROUND',
         shuffle: 'SHUFFLE',
@@ -27,6 +29,7 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP OR PRESS ENTER TO START',
       },
 
       zh: {
@@ -34,6 +37,8 @@ window.__ModuleLoader__.load({
         title: '单词重组',
         controls:
           '点击或输入字母 · 回车：提交 · 退格：撤销 · Tab：跳过 · Shift+S：重排 · Shift+R：重开',
+        controlsTouch:
+          '点按字母放置 · 点按已放字母撤销 · 点按跳过或重排 · 点按开始',
         score: '得分',
         round: '回合',
         shuffle: '重排',
@@ -41,6 +46,7 @@ window.__ModuleLoader__.load({
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点按或按回车开始',
       },
     };
 
@@ -53,6 +59,87 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch / device detection. The game is fully playable with a pointer
+    // (taps fire pointerdown); these helpers only pick wording variants.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants and word pool.
@@ -341,7 +428,7 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('score') + ' ' + g.score, W - 16, 24);
 
       if (g.state === 'menu') {
-        drawOverlay(ctx, g, tk('title'), tk('controls'), null);
+        drawOverlay(ctx, g, tk('title'), touchUIFlag ? tk('controlsTouch') : tk('controls'), null);
         return;
       }
 
@@ -412,7 +499,7 @@ window.__ModuleLoader__.load({
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.font = 'bold 14px sans-serif';
         ctx.fillStyle = '#7ec8ff';
-        ctx.fillText(tk('pressStart'), W / 2, y + 20);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, y + 20);
       }
     }
 
@@ -420,6 +507,10 @@ window.__ModuleLoader__.load({
     // Input handling.
     // ------------------------------------------------------------------
     function handleTap(g, x, y) {
+      if (g.state === 'menu' || g.state === 'win' || g.state === 'lose') {
+        startGame(g); // Tap anywhere starts/restarts (touch parity with Enter/Space).
+        return;
+      }
       if (g.state !== 'playing') return;
       // Buttons.
       if (inRect(x, y, SHUFFLE_BTN)) {
@@ -519,6 +610,8 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const gameRef = useRef(createGame());
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -643,7 +736,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

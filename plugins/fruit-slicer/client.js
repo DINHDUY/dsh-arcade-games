@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'fruit-slicer.panel';
     const PANEL_ID = 'fruit-slicer';
@@ -20,26 +20,114 @@ window.__ModuleLoader__.load({
         'panel.label': 'Fruit Slicer',
         title: 'Fruit Slicer',
         controls: 'Slice: swipe the blade with the mouse or finger · Start: Enter / Space',
+        controlsTouch: 'Slice: swipe the blade with your finger · Start: tap',
         score: 'SCORE',
         combo: 'COMBO',
         lives: 'LIVES',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER OR SPACE TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '水果忍者',
         title: '水果忍者',
         controls: '切水果：用鼠标或手指挥动刀刃 · 开始：回车 / 空格',
+        controlsTouch: '切水果：手指挥动刀刃 · 开始：点击',
         score: '分数',
         combo: '连击',
         lives: '生命',
         gameOver: '游戏结束',
         pressStart: '按回车或空格开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: slicing already follows pointer swipes (mouse or
+    // finger) with touchAction: none. The wave adds (a) tap-to-start
+    // on the menu / game-over screens (previously only Enter / Space
+    // started, leaving touch-only users stuck), (b) per-pointerId
+    // blade tracking so extra fingers cannot corrupt an active
+    // swipe, and (c) touch wording variants. Keyboard input (Enter /
+    // Space start) is never gated. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -48,6 +136,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Game constants
@@ -701,7 +791,11 @@ window.__ModuleLoader__.load({
         ctx.fillText(tk('title'), W / 2, H * 0.32);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.font = '15px system-ui, sans-serif';
-        ctx.fillText(tk('controls'), W / 2, H * 0.44);
+        ctx.fillText(
+          touchUIFlag ? tk('controlsTouch') : tk('controls'),
+          W / 2,
+          H * 0.44,
+        );
       } else {
         ctx.fillStyle = '#ff5566';
         ctx.font = 'bold 40px system-ui, sans-serif';
@@ -714,7 +808,11 @@ window.__ModuleLoader__.load({
       if (Math.floor(g.frame / 30) % 2 === 0) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.font = 'bold 16px system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, H * 0.82);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H * 0.82,
+        );
       }
     }
 
@@ -786,6 +884,9 @@ window.__ModuleLoader__.load({
     function FruitSlicerGame() {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: tap-to-start + wording variants.
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -798,6 +899,9 @@ window.__ModuleLoader__.load({
         let last = performance.now();
         let acc = 0;
         let pointerDown = false;
+        // The pointerId currently driving the blade; extra fingers
+        // are ignored so an active swipe cannot be corrupted.
+        let slicePointerId = null;
 
         const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -824,7 +928,18 @@ window.__ModuleLoader__.load({
 
         const onPointerDown = (e) => {
           e.preventDefault();
-          if (g.state !== 'playing') return;
+          if (g.state !== 'playing') {
+            // Touch: tapping the canvas starts from the menu /
+            // game-over screens (Enter / Space still work everywhere).
+            if (g.state === 'menu' || g.state === 'gameover') {
+              g.pressed.start = true;
+            }
+            return;
+          }
+          // One blade at a time: ignore fingers that are not the one
+          // driving the current swipe.
+          if (slicePointerId !== null) return;
+          slicePointerId = e.pointerId;
           pointerDown = true;
           const p = toLogical(e);
           p.t = performance.now();
@@ -832,7 +947,7 @@ window.__ModuleLoader__.load({
           g.swipeHits = 0;
         };
         const onPointerMove = (e) => {
-          if (!pointerDown) return;
+          if (!pointerDown || e.pointerId !== slicePointerId) return;
           e.preventDefault();
           const p = toLogical(e);
           p.t = performance.now();
@@ -841,8 +956,12 @@ window.__ModuleLoader__.load({
           pruneTrail(g, p.t);
           trySliceSegment(g, prev, p);
         };
-        const onPointerUp = () => {
+        const onPointerUp = (e) => {
+          if (e && e.pointerId !== undefined && e.pointerId !== slicePointerId) {
+            return;
+          }
           pointerDown = false;
+          slicePointerId = null;
         };
         const onKeyDown = (e) => {
           if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
@@ -888,6 +1007,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -933,7 +1053,7 @@ window.__ModuleLoader__.load({
                 whiteSpace: 'nowrap',
               },
             },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

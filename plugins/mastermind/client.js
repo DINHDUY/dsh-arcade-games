@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'mastermind.panel';
     const PANEL_ID = 'mastermind';
@@ -21,12 +21,14 @@ window.__ModuleLoader__.load({
         title: 'Mastermind',
         controls:
           'Click a slot or \u2190/\u2192 move \u00b7 1\u20136 pick color \u00b7 Enter/\u2193 submit \u00b7 Backspace clear',
+        controlsTouch: 'Tap a slot or color to fill · Tap the board to submit',
         guess: 'GUESS',
         attempts: 'TRIES',
         wins: 'WINS',
         youWin: 'YOU CRACKED THE CODE!',
         gameOver: 'OUT OF GUESSES',
         pressStart: 'PRESS ENTER TO PLAY',
+        pressStartTouch: 'TAP TO PLAY',
       },
 
       zh: {
@@ -34,16 +36,105 @@ window.__ModuleLoader__.load({
         title: '猜色码',
         controls:
           '点击色槽或 \u2190/\u2192 移动 \u00b7 1\u20136 选色 \u00b7 回车/\u2193 提交 \u00b7 退格清空',
+        controlsTouch: '点按色槽或颜色填写 · 点击棋盘提交',
         guess: '猜',
         attempts: '已试',
         wins: '连胜',
         youWin: '你猜中了密码！',
         gameOver: '次数用完了',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: slots and palette swatches already respond to
+    // pointer taps (each tap is an independent, order-preserving
+    // action — multi-touch safe with no ownership changes), and
+    // tap-anywhere restarts. The wave adds the missing touch-only
+    // submit: tapping the board (above the palette) submits the
+    // current guess; submitGuess already ignores unfilled rows,
+    // so early taps are harmless no-ops. Gated to touch pointer
+    // events — mouse/keyboard behavior is untouched. Wording
+    // variants for touch UI. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -52,6 +143,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Six distinct hues; each peg also carries a shape glyph so the board
     // stays readable for colorblind players. Duplicates are allowed
@@ -447,7 +540,7 @@ window.__ModuleLoader__.load({
       ctx.font = 'bold 15px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(tk('pressStart'), W / 2, y);
+      ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, y);
     }
 
     function drawOverlay(ctx, g) {
@@ -470,7 +563,7 @@ window.__ModuleLoader__.load({
 
         ctx.fillStyle = '#9fb0cc';
         ctx.font = '13px system-ui, sans-serif';
-        ctx.fillText(tk('controls'), W / 2, H / 2 + 40);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 + 40);
         drawPressStart(ctx, g, H / 2 + 100);
         return;
       }
@@ -605,9 +698,18 @@ window.__ModuleLoader__.load({
     ]);
 
     function MastermindGame(props) {
-      const t = props.inject.t;
+      // Defensive inject access (asteroids/space-war pattern): the
+      // runtime provides props.inject, but harness/preview mounts may
+      // only provide props.t — fall back to the module-level tk.
+      const t =
+        (props && props.inject && typeof props.inject.t === 'function' && props.inject.t) ||
+        tk;
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: wording variants + the
+      // touch-only board-submit region.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -689,6 +791,13 @@ window.__ModuleLoader__.load({
               }
             }
           }
+          // Touch-only submit: tapping the board (above the palette)
+          // submits the current guess. submitGuess ignores rows with
+          // unfilled slots, so early taps are harmless no-ops. Mouse
+          // and keyboard behavior is untouched.
+          if (e.pointerType === 'touch' && gy < PAL_TOP - PAL_PAD) {
+            submitGuess(g);
+          }
         }
 
         function onKeyDown(e) {
@@ -767,7 +876,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         // Canvas area.

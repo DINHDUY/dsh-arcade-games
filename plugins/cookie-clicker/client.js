@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'cookie-clicker.panel';
     const PANEL_ID = 'cookie-clicker';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Cookie Clicker',
         title: 'Cookie Clicker',
         controls: 'Click cookie / Space: bake · 1/2/3: buy · R: reset',
+        controlsTouch: 'Tap cookie / Space: bake · 1/2/3: buy · R: reset',
         cookies: 'COOKIES',
         cps: 'per second',
         cursor: 'Cursor',
@@ -26,12 +27,14 @@ window.__ModuleLoader__.load({
         factory: 'Factory',
         youWin: 'YOU WIN! 1,000,000 COOKIES BAKED',
         pressStart: 'CLICK TO KEEP PLAYING',
+        pressStartTouch: 'TAP TO KEEP PLAYING',
       },
 
       zh: {
         'panel.label': '曲奇点击器',
         title: '曲奇点击器',
         controls: '点击曲奇 / 空格：烘焙 · 1/2/3：购买 · R：重置',
+        controlsTouch: '点按曲奇 / 空格：烘焙 · 1/2/3：购买 · R：重置',
         cookies: '曲奇',
         cps: '每秒',
         cursor: '鼠标',
@@ -39,6 +42,7 @@ window.__ModuleLoader__.load({
         factory: '工厂',
         youWin: '你赢了！已烘焙 1,000,000 块曲奇',
         pressStart: '点击继续游玩',
+        pressStartTouch: '点按继续游玩',
       },
     };
 
@@ -51,6 +55,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: cookie taps, golden-cookie taps and win-
+    // overlay dismiss taps already existed; the wave adds wording
+    // variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ----------------------------------------------------------------
     // Game constants and logic.
@@ -456,7 +544,7 @@ window.__ModuleLoader__.load({
         if ((g.frame >> 4) % 2 === 0) {
           ctx.fillStyle = '#ffe9c4';
           ctx.font = 'bold 16px sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 24);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 24);
         }
       }
     }
@@ -504,6 +592,11 @@ window.__ModuleLoader__.load({
     function CookieClickerGame(props) {
       const canvasRef = useRef(null);
       const t = props.t || ((key) => key);
+      // Touch device auto-detection: tap-based wording. Cookie
+      // taps, golden-cookie taps and win-overlay dismiss taps
+      // already existed; only wording changes here.
+      const dev = useDeviceInfo(canvasRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -656,7 +749,7 @@ window.__ModuleLoader__.load({
           h(
             'span',
             { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

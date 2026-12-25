@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'wordle.panel';
     const PANEL_ID = 'wordle';
@@ -20,10 +20,12 @@ window.__ModuleLoader__.load({
         'panel.label': 'Wordle',
         title: 'Wordle',
         controls: 'Type letters · Enter: guess · Backspace: delete',
+        controlsTouch: 'Tap letters · Enter: guess · Backspace: delete',
         streak: 'STREAK',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO PLAY AGAIN',
+        pressStartTouch: 'TAP TO PLAY AGAIN',
         invalid: 'Not in word list',
       },
 
@@ -31,13 +33,98 @@ window.__ModuleLoader__.load({
         'panel.label': '猜词',
         title: '猜词',
         controls: '输入字母 · 回车：提交猜测 · 退格：删除',
+        controlsTouch: '点按字母 · 回车：提交猜测 · 退格：删除',
         streak: '连胜',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键再来一局',
+        pressStartTouch: '点击再来一局',
         invalid: '词语不在词表中',
       },
     };
+
+    // ------------------------------------------------------------------
+    // Touch support: the on-screen keyboard maps taps to the same
+    // handlers as the physical keys, and every tap is an
+    // independent phase-gated action (reveal animations and full
+    // rows reject input), so multi-touch needs no ownership
+    // changes. The wave adds wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
 
     let T = (key) => key;
     function tk(key) {
@@ -47,6 +134,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Layout and timing constants (logical canvas units).
@@ -222,7 +311,10 @@ window.__ModuleLoader__.load({
     function handleLetter(g, ch) {
       if (g.state !== 'playing' || g.reveal) return;
       if (g.current.length >= COLS) return;
-      g.current += ch;
+      // Lowercase: WORD_SET and the answer are lowercase, so the
+      // guess must be normalized here (keyboard and on-screen keys
+      // both deliver uppercase letters).
+      g.current += ch.toLowerCase();
     }
 
     function handleBackspace(g) {
@@ -264,7 +356,9 @@ window.__ModuleLoader__.load({
       if (g.reveal && g.time - g.reveal.start >= REVEAL_MS) {
         const { row, guess, results } = g.reveal;
         g.rows.push({ word: guess, results });
-        for (let i = 0; i < COLS; i++) upgradeKey(g, guess[i], results[i]);
+        for (let i = 0; i < COLS; i++) {
+          upgradeKey(g, guess[i].toUpperCase(), results[i]);
+        }
         g.reveal = null;
         const won = results.every((r) => r === 'green');
         if (won) {
@@ -450,7 +544,11 @@ window.__ModuleLoader__.load({
       if (Math.floor(g.time / 450) % 2 === 0) {
         ctx.font = '600 14px ' + FONT;
         ctx.fillStyle = '#8b93a8';
-        ctx.fillText(tk('pressStart'), W / 2, g.state === 'won' ? 380 : 420);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          g.state === 'won' ? 380 : 420,
+        );
       }
     }
 
@@ -536,6 +634,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants (input model
+      // unchanged; taps already map to the same handlers).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -702,7 +804,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? t('controlsTouch') : t('controls'),
           ),
         ),
         h(

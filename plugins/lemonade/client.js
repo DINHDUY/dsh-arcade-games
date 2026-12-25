@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'lemonade.panel';
     const PANEL_ID = 'lemonade';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Lemonade Stand',
         title: 'Lemonade Stand',
         controls: 'Price: \u2190 / \u2192 \u00b7 Next day: Enter \u00b7 Restart: R',
+        controlsTouch: 'Price: tap - / + · Next day: tap NEXT DAY · Tap to restart',
         cash: 'CASH',
         day: 'DAY',
         price: 'PRICE',
@@ -26,12 +27,14 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO PLAY AGAIN',
+        pressStartTouch: 'TAP TO PLAY AGAIN',
       },
 
       zh: {
         'panel.label': '\u67e0\u6aac\u6c34\u5c0f\u644a',
         title: '\u67e0\u6aac\u6c34\u5c0f\u644a',
         controls: '\u5b9a\u4ef7\uff1a\u2190 / \u2192 \u00b7 \u4e0b\u4e00\u5929\uff1a\u56de\u8f66 \u00b7 \u91cd\u5f00\uff1aR',
+        controlsTouch: '定价：点按 - / + · 下一天：点按 NEXT DAY · 点击重开',
         cash: '\u73b0\u91d1',
         day: '\u5929\u6570',
         price: '\u5b9a\u4ef7',
@@ -39,6 +42,7 @@ window.__ModuleLoader__.load({
         youWin: '\u4f60\u8d62\u4e86\uff01',
         gameOver: '\u6e38\u620f\u7ed3\u675f',
         pressStart: '\u6309\u56de\u8f66\u952e\u518d\u6765\u4e00\u5c40',
+        pressStartTouch: '点击再来一局',
       },
     };
 
@@ -51,6 +55,90 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: -/+ price button taps, NEXT DAY button taps and
+    // end-overlay taps (restart) already existed; the wave adds
+    // wording variants only. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Scene geometry and game constants.
@@ -533,7 +621,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 14px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 340);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 340);
       }
     }
 
@@ -611,6 +699,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. -/+ price
+      // button taps, NEXT DAY button taps and end-overlay taps
+      // (restart) already existed; only wording changes here.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -767,7 +860,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : t('controls'),
           ),
         ),
         h(

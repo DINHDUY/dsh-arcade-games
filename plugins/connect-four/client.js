@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'connect-four.panel';
     const PANEL_ID = 'connect-four';
@@ -20,28 +20,115 @@ window.__ModuleLoader__.load({
         'panel.label': 'Connect Four',
         title: 'Connect Four',
         controls: 'Drop: click a column · Move: Left/Right · Drop: Space / Down · Start: Enter',
+        controlsTouch: 'Drop: tap a column · Start: tap',
         turn: 'Turn',
         wins: 'Wins',
         youWin: 'You win!',
         gameOver: 'Game over',
         draw: 'Draw',
         pressStart: 'Press Enter to start',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '四子棋',
         title: '四子棋',
         controls: '落子：点击列 · 移动：左右键 · 落子：空格 / 下键 · 开始：回车键',
+        controlsTouch: '落子：点按列 · 开始：点击',
         turn: '回合',
         wins: '胜场',
         youWin: '你赢了！',
         gameOver: '游戏结束',
         draw: '平局',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: column drops already respond to pointer taps
+    // and are phase-gated (turn + fall animation), so simultaneous
+    // multi-touch taps are natively safe — only the first registers.
+    // The wave adds tap-to-start on the menu / game-over screens
+    // (previously keyboard-only) and wording variants. Auto-detected
+    // via ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -50,6 +137,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---------------------------------------------------------------
     // Board geometry and tuning constants (logical canvas coordinates).
@@ -446,11 +535,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, HUD_H + 150);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '14px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 200);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, HUD_H + 200);
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#7ec8ff';
         ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 260);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, HUD_H + 260);
       }
     }
 
@@ -483,7 +572,7 @@ window.__ModuleLoader__.load({
       if ((g.frame >> 4) % 2 === 0) {
         ctx.fillStyle = '#7ec8ff';
         ctx.font = 'bold 15px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(tk('pressStart'), W / 2, midY + 104);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, midY + 104);
       }
     }
 
@@ -570,6 +659,9 @@ window.__ModuleLoader__.load({
     function ConnectFourGame(props) {
       const canvasRef = useRef(null);
       const t = (props && props.t) || ((key) => key);
+      // Touch device auto-detection: wording variants + tap-to-start.
+      const dev = useDeviceInfo(canvasRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -612,6 +704,12 @@ window.__ModuleLoader__.load({
 
         const onPointerDown = (e) => {
           e.preventDefault();
+          // Tap-to-start on menu / game-over screens (all pointer
+          // types — wave convention; previously keyboard-only).
+          if (g.state === 'menu' || g.state === 'over') {
+            g.pressed.start = true;
+            return;
+          }
           if (g.state !== 'playing' || g.turn !== PLAYER || g.fall) return;
           const c = eventToCol(e);
           if (c >= 0 && dropRow(g.board, c) >= 0) {
@@ -711,7 +809,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

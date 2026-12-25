@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'hi-lo.panel';
     const PANEL_ID = 'hi-lo';
@@ -19,22 +19,26 @@ window.__ModuleLoader__.load({
         'panel.label': 'Hi-Lo',
         title: 'Hi-Lo',
         controls: 'Guess: \u2191/H higher \u00b7 \u2193/L lower \u00b7 Start: Enter \u00b7 Restart: R',
+        controlsTouch: 'Tap HIGHER or LOWER to guess · Tap to start · Tap to restart',
         higher: 'HIGHER',
         lower: 'LOWER',
         streak: 'STREAK',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '\u9ad8\u4f4e\u724c',
         title: '\u9ad8\u4f4e\u724c',
         controls: '\u731c\u6d4b\uff1a\u2191/H \u66f4\u9ad8 \u00b7 \u2193/L \u66f4\u4f4e \u00b7 \u5f00\u59cb\uff1a\u56de\u8f66 \u00b7 \u91cd\u5f00\uff1aR',
+        controlsTouch: '点按 更高/更低 猜测 · 点击开始 · 点击重开',
         higher: '\u66f4\u9ad8',
         lower: '\u66f4\u4f4e',
         streak: '\u8fde\u80dc',
         gameOver: '\u6e38\u620f\u7ed3\u675f',
         pressStart: '\u6309\u56de\u8f66\u952e\u5f00\u59cb',
+        pressStartTouch: '点击开始',
       },
     };
 
@@ -47,6 +51,92 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: HIGHER/LOWER buttons already took pointer taps
+    // (guess is flipT-guarded, so same-tick extra taps are
+    // rejected) and menu/gameover taps start/restart natively.
+    // The wave adds wording variants (tap-based hint).
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation
+    // changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // --- Geometry (fixed logical canvas, letterboxed into the panel) ---
     const W = 640;
@@ -334,11 +424,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, 250);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '14px ' + FONT;
-      ctx.fillText(tk('controls'), W / 2, 312);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, 312);
       if (blinkOn(g)) {
         ctx.fillStyle = '#7ec8ff';
         ctx.font = 'bold 16px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 384);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 384);
       }
     }
 
@@ -362,7 +452,7 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#7ec8ff';
         ctx.font = 'bold 16px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 404);
+        ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, 404);
       }
     }
 
@@ -431,6 +521,9 @@ window.__ModuleLoader__.load({
       const t = typeof (props && props.t) === 'function' ? props.t : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: tap-based wording.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -600,7 +693,7 @@ window.__ModuleLoader__.load({
                 maxWidth: '60%',
               },
             },
-            t('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

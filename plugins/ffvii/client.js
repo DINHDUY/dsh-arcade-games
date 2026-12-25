@@ -2666,7 +2666,7 @@ const ENGINE = {
   font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   width: 100%; height: 100%; display: flex; flex-direction: column;
   background: radial-gradient(ellipse at 50% 0%, #101a3a 0%, #0a0e1e 55%, #060812 100%);
-  color: #e8eefc; overflow: hidden; user-select: none; }
+  color: #e8eefc; overflow: hidden; user-select: none; touch-action: manipulation; }
 .ff7win { background: linear-gradient(180deg, rgba(10,16,40,0.96), rgba(6,10,26,0.98));
   border: 2px solid transparent; border-radius: 8px;
   border-image: linear-gradient(180deg, var(--ff7-c1), var(--ff7-c2)) 1;
@@ -2677,7 +2677,8 @@ const ENGINE = {
 .ff7title { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #9fc4ff;
   padding: 4px 10px; border-bottom: 1px solid rgba(90,140,255,0.25); text-shadow: 0 0 8px rgba(90,150,255,0.8); }
 .ff7btn { background: linear-gradient(180deg, #2a4a9a, #16295a); color: #dce8ff; border: 1px solid #5a8ae0;
-  border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; text-shadow: 0 1px 2px #000; }
+  border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; text-shadow: 0 1px 2px #000;
+  touch-action: manipulation; }
 .ff7btn:hover { background: linear-gradient(180deg, #3a5aba, #1a3a7a); }
 .ff7btn:disabled { opacity: 0.4; cursor: default; }
 .ff7btn.active { background: linear-gradient(180deg, #6a8ada, #2a4a9a); box-shadow: 0 0 8px rgba(100,150,255,0.7); }

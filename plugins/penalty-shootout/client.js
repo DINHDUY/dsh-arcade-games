@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'penalty-shootout.panel';
     const PANEL_ID = 'penalty-shootout';
@@ -22,12 +22,14 @@ window.__ModuleLoader__.load({
         title: 'Penalty Shootout',
         controls:
           'Aim: mouse · Shoot: hold & release (or Space) · Save: click a goal zone',
+        controlsTouch: 'Aim: drag · Shoot: hold & release · Save: tap a goal zone',
         score: 'GOALS',
         round: 'ROUND',
         saves: 'SAVES',
         goals: 'GOALS',
         gameOver: 'FULL TIME',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         shootPhase: 'YOUR SHOT',
         divePhase: 'YOUR SAVE',
         saved: 'SAVED!',
@@ -45,12 +47,14 @@ window.__ModuleLoader__.load({
         title: '点球大战',
         controls:
           '瞄准：鼠标 · 射门：按住并松开（或空格）· 扑救：点击球门区域',
+        controlsTouch: '瞄准：拖动 · 射门：按住并松开 · 扑救：点击球门区域',
         score: '进球',
         round: '轮次',
         saves: '扑救',
         goals: '进球',
         gameOver: '全场结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         shootPhase: '你的射门',
         divePhase: '你的扑救',
         saved: '扑出了！',
@@ -65,6 +69,92 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: aiming / shooting / diving / starting already
+    // follow pointer events (tap a goal zone to dive; touchAction
+    // none pre-existing). The wave adds (a) per-pointerId tracking
+    // so extra fingers cannot hijack the aim, reset the charge, or
+    // release the shot early, and (b) touch wording variants.
+    // Keyboard input (Enter/Space start, Space charge/release) is
+    // never gated; mouse hover zone preview is preserved.
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation /
+    // pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -73,6 +163,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Board geometry. Logical canvas 640x480 with a 36px HUD strip. The
@@ -831,11 +923,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, HUD_H + 140);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '11px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 185);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        HUD_H + 185,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 245);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 245,
+        );
       }
     }
 
@@ -873,7 +973,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 260);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 260,
+        );
       }
     }
 
@@ -956,6 +1060,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants + pointerId
+      // tracking (input model unchanged).
+      const dev = useDeviceInfo();
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -998,6 +1106,10 @@ window.__ModuleLoader__.load({
           };
         }
 
+        // Per-pointerId tracking: one finger aims/charges or taps
+        // a dive zone; extra touches must not hijack the aim,
+        // reset the charge, or release the shot early.
+        let activePointerId = null;
         const onPointerDown = (e) => {
           e.preventDefault();
           if (g.state === 'menu' || g.state === 'over') {
@@ -1005,22 +1117,38 @@ window.__ModuleLoader__.load({
             return;
           }
           if (g.state !== 'aim') return;
+          if (activePointerId !== null) return;
           const p = toLocal(e);
           if (g.phase === 'shoot') {
+            activePointerId = e.pointerId;
             g.aim = clampAim(p.x, p.y);
             g.charging = true;
             g.power = 0;
           } else {
             const z = zoneOf(p.x, p.y);
-            if (z >= 0) g.diveZone = z;
+            if (z >= 0) {
+              activePointerId = e.pointerId;
+              g.diveZone = z;
+            }
           }
         };
 
         const onPointerMove = (e) => {
           if (g.state !== 'aim') return;
           const p = toLocal(e);
-          if (g.phase === 'shoot') g.aim = clampAim(p.x, p.y);
-          else g.hoverZone = zoneOf(p.x, p.y);
+          if (g.phase === 'shoot') {
+            if (activePointerId === null || e.pointerId !== activePointerId) {
+              return;
+            }
+            g.aim = clampAim(p.x, p.y);
+          } else {
+            // Hover preview: mouse movement without a press still
+            // highlights the zone; a pressed finger owns the move.
+            if (activePointerId !== null && e.pointerId !== activePointerId) {
+              return;
+            }
+            g.hoverZone = zoneOf(p.x, p.y);
+          }
         };
 
         function tryRelease() {
@@ -1032,9 +1160,17 @@ window.__ModuleLoader__.load({
 
         const onPointerUp = (e) => {
           if (e.cancelable) e.preventDefault();
+          if (activePointerId === null || e.pointerId !== activePointerId) {
+            return;
+          }
+          activePointerId = null;
           tryRelease();
         };
-        const onPointerCancel = () => {
+        const onPointerCancel = (e) => {
+          if (activePointerId === null || e.pointerId !== activePointerId) {
+            return;
+          }
+          activePointerId = null;
           tryRelease();
         };
 
@@ -1116,6 +1252,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',

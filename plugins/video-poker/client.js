@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'video-poker.panel';
     const PANEL_ID = 'video-poker';
@@ -20,10 +20,12 @@ window.__ModuleLoader__.load({
         'panel.label': 'Video Poker',
         title: 'Video Poker',
         controls: 'Hold: click cards or keys 1-5 · Deal/Draw: Enter',
+        controlsTouch: 'Tap cards to hold · Tap the deal button to draw',
         chips: 'CHIPS',
         youWin: 'YOU WIN',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
         pairJacks: 'Jacks or Better',
         twoPair: 'Two Pair',
         trips: 'Three of a Kind',
@@ -39,10 +41,12 @@ window.__ModuleLoader__.load({
         'panel.label': '视频扑克',
         title: '视频扑克',
         controls: '留牌：点击卡牌或数字键 1-5 · 发牌/换牌：回车',
+        controlsTouch: '点按卡牌留牌 · 点按发牌按钮换牌',
         chips: '筹码',
         youWin: '你赢了',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
         pairJacks: 'J 或以上对子',
         twoPair: '两对',
         trips: '三条',
@@ -64,6 +68,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: card-hold taps and the deal-button tap already
+    // existed, and the wave wires the menu / deal / draw presses
+    // (pressEnter was dead code) so taps AND the Enter key advance
+    // the game, plus wording variants. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse), re-checked
+    // on resize / orientation changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ----------------------------------------------------------------
     // Game constants
@@ -255,6 +344,13 @@ window.__ModuleLoader__.load({
           break;
         }
         default:
+          // menu / hold / gameover: a press (Enter key or a tap)
+          // advances the game. Previously pressed.enter was only
+          // consumed by the result case, so pressEnter() was dead
+          // code and neither keyboard nor touch could start a hand
+          // or deal/draw. Gated on the flag so the result case
+          // keeps its own timer/skip handling untouched.
+          if (g.pressed.enter) pressEnter(g);
           break;
       }
       g.pressed.enter = false;
@@ -509,11 +605,11 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk(titleKey), W / 2, H / 2 - 60);
       ctx.fillStyle = 'rgba(240, 242, 248, 0.85)';
       ctx.font = '18px sans-serif';
-      ctx.fillText(tk('controls'), W / 2, H / 2 + 4);
+      ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 + 4);
       if (blinkOn(g)) {
         ctx.fillStyle = 'rgba(240, 242, 248, 0.95)';
         ctx.font = 'bold 20px sans-serif';
-        ctx.fillText(tk(promptKey), W / 2, H / 2 + 56);
+        ctx.fillText(touchUIFlag && promptKey === 'pressStart' ? tk('pressStartTouch') : tk(promptKey), W / 2, H / 2 + 56);
       }
       ctx.restore();
     }
@@ -596,6 +692,13 @@ window.__ModuleLoader__.load({
     function VideoPokerGame(props) {
       const canvasRef = useRef(null);
       const wrapRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Card-hold
+      // taps and the deal-button tap already existed, but the
+      // menu / deal / draw presses were dead code (pressEnter was
+      // never called) — fixed in update() so taps AND the Enter
+      // key advance the game.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -733,7 +836,7 @@ window.__ModuleLoader__.load({
           h(
             'span',
             { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
-            tk('controls'),
+            touchUIFlag ? tk('controlsTouch') : tk('controls'),
           ),
         ),
         h(

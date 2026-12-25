@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'sudoku.panel';
     const PANEL_ID = 'sudoku';
@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         title: 'Sudoku',
         controls:
           'Click a cell or use arrows · Type 1–9 to fill · Backspace clears · N: new game',
+        controlsTouch: 'Tap a cell or use arrows · Tap 1–9 to fill · 0 clears · NEW GAME restarts',
         time: 'TIME',
         mistakes: 'MISTAKES',
         difficulty: 'DIFFICULTY',
@@ -31,6 +32,7 @@ window.__ModuleLoader__.load({
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO CONTINUE',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
@@ -38,6 +40,7 @@ window.__ModuleLoader__.load({
         title: '数独',
         controls:
           '点击单元格或用方向键 · 按 1–9 填数 · 退格键清除 · N：新游戏',
+        controlsTouch: '点击单元格或用方向键 · 点击 1–9 填数 · 0 清除 · NEW GAME 重新开始',
         time: '时间',
         mistakes: '错误',
         difficulty: '难度',
@@ -48,10 +51,95 @@ window.__ModuleLoader__.load({
         youWin: '你赢了！',
         gameOver: '游戏结束',
         pressStart: '按回车键继续',
+        pressStartTouch: '点击继续',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: the input model is already complete (tap to
+    // pick difficulty / select cells / use the on-screen digit
+    // pad; win/gameover tap-to-continue; touchAction none
+    // pre-existing). The wave only adds touch wording variants.
+    // Keyboard input (arrows, digits, Backspace, N, Enter/Space)
+    // is never gated. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -60,6 +148,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- Layout (logical canvas coordinates) ---------------------------
     const GRID_N = 9;
@@ -333,6 +423,11 @@ window.__ModuleLoader__.load({
             return;
           }
         }
+        // Touch: the menu prompt says tap to continue, but there
+        // is no Enter key on a tablet/phone — tap anywhere else
+        // to start with the selected difficulty. Desktop mouse
+        // behaviour is unchanged (buttons select, Enter starts).
+        if (touchUIFlag) g.pressed.start = true;
         return;
       }
       if (g.state === 'win' || g.state === 'gameover') {
@@ -543,7 +638,11 @@ window.__ModuleLoader__.load({
 
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '13px ' + FONT;
-      ctx.fillText(tk('controls'), W / 2, 192);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        192,
+      );
 
       ctx.fillStyle = '#e8eefc';
       ctx.font = 'bold 16px ' + FONT;
@@ -576,7 +675,11 @@ window.__ModuleLoader__.load({
       if (blink(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 15px ' + FONT;
-        ctx.fillText(tk('pressStart'), W / 2, 440);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          440,
+        );
       }
     }
 
@@ -610,7 +713,11 @@ window.__ModuleLoader__.load({
       if (blink(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 14px ' + FONT;
-        ctx.fillText(tk('pressStart'), cx, GY + 250);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          cx,
+          GY + 250,
+        );
       }
     }
 
@@ -691,6 +798,10 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const t = (props && props.t) || ((key) => key);
+      // Touch device auto-detection: wording variants only (the
+      // input model is already complete).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -796,6 +907,7 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',

@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'brickBreaker.panel';
     const PANEL_ID = 'brick-breaker';
@@ -20,6 +20,12 @@ window.__ModuleLoader__.load({
         title: 'Brick Breaker',
         controls:
           'Move: arrows / A D · Launch: Space or Up · Start: Enter',
+        controlsTouch: 'Move: ◀ ▶ · Launch: LAUNCH · Start: tap',
+        pressStartTouch: 'TAP TO START',
+        playAgainTouch: 'TAP TO PLAY AGAIN',
+        launchTouch: 'TAP LAUNCH TO SERVE',
+        startBtn: 'START',
+        launchBtn: 'LAUNCH',
         score: 'SCORE',
         highScore: 'HIGH',
         level: 'LV',
@@ -35,6 +41,12 @@ window.__ModuleLoader__.load({
         'panel.label': '打砖块',
         title: '打砖块',
         controls: '移动：方向键 / A D · 发射：空格 或 上 · 开始：回车',
+        controlsTouch: '移动：◀ ▶ · 发射：发射键 · 开始：点击',
+        pressStartTouch: '点击开始',
+        playAgainTouch: '点击再来一局',
+        launchTouch: '点击发射键发球',
+        startBtn: '开始',
+        launchBtn: '发射',
         score: '分数',
         highScore: '最高分',
         level: '关卡',
@@ -50,6 +62,12 @@ window.__ModuleLoader__.load({
         'panel.label': 'ブロック崩し',
         title: 'ブロック崩し',
         controls: '移動：矢印キー / A D ・ 発射：スペース または 上 ・ スタート：Enter',
+        controlsTouch: '移動：◀ ▶ · ボール発射：発射 · スタート：タップ',
+        pressStartTouch: 'タップでスタート',
+        playAgainTouch: 'タップでもう一度プレイ',
+        launchTouch: '発射をタップでボール発射',
+        startBtn: 'スタート',
+        launchBtn: '発射',
         score: 'スコア',
         highScore: 'ハイスコア',
         level: 'レベル',
@@ -66,6 +84,12 @@ window.__ModuleLoader__.load({
         title: 'Rompeladrillos',
         controls:
           'Mover: flechas / A D · Lanzar: Espacio o Arriba · Empezar: Intro',
+        controlsTouch: 'Mover: ◀ ▶ · Lanzar: LANZAR · Empezar: toque',
+        pressStartTouch: 'TOCA PARA EMPEZAR',
+        playAgainTouch: 'TOCA PARA JUGAR DE NUEVO',
+        launchTouch: 'Toca LANZAR para servir',
+        startBtn: 'EMPEZAR',
+        launchBtn: 'LANZAR',
         score: 'PUNTOS',
         highScore: 'RÉCORD',
         level: 'NIV',
@@ -82,6 +106,12 @@ window.__ModuleLoader__.load({
         title: 'Casse-briques',
         controls:
           'Déplacer : flèches / A D · Lancer : Espace ou Haut · Commencer : Entrée',
+        controlsTouch: 'Bouger : ◀ ▶ · Lancer : LANCER · Démarrer : appui',
+        pressStartTouch: 'APPUYEZ POUR COMMENCER',
+        playAgainTouch: 'APPUYEZ POUR REJOUER',
+        launchTouch: 'Appuyez sur LANCER pour servir',
+        startBtn: 'DÉMARRER',
+        launchBtn: 'LANCER',
         score: 'SCORE',
         highScore: 'RECORD',
         level: 'NIV',
@@ -98,6 +128,12 @@ window.__ModuleLoader__.load({
         title: 'Breakout',
         controls:
           'Bewegen: Pfeiltasten / A D · Start: Leertaste oder Hoch · Beginnen: Enter',
+        controlsTouch: 'Bewegen: ◀ ▶ · Abschuss: ABSCHUSS · Start: Tippen',
+        pressStartTouch: 'Zum Starten tippen',
+        playAgainTouch: 'Zum Neustart tippen',
+        launchTouch: 'Zum Abschlagen auf ABSCHUSS tippen',
+        startBtn: 'START',
+        launchBtn: 'ABSCHUSS',
         score: 'PUNKTE',
         highScore: 'REKORD',
         level: 'LEVEL',
@@ -114,6 +150,12 @@ window.__ModuleLoader__.load({
         title: 'Арканоид',
         controls:
           'Движение: стрелки / A D · Запуск: пробел или вверх · Старт: Enter',
+        controlsTouch: 'Движение: ◀ ▶ · Подача: ПОДАЧА · Старт: касание',
+        pressStartTouch: 'КОСНИТЕСЬ, ЧТОБЫ НАЧАТЬ',
+        playAgainTouch: 'КОСНИТЕСЬ, ЧТОБЫ СЫГРАТЬ СНОВА',
+        launchTouch: 'Коснитесь ПОДАЧА для подачи мяча',
+        startBtn: 'СТАРТ',
+        launchBtn: 'ПОДАЧА',
         score: 'ОЧКИ',
         highScore: 'РЕКОРД',
         level: 'УР.',
@@ -130,6 +172,12 @@ window.__ModuleLoader__.load({
         title: 'Quebra-Blocos',
         controls:
           'Mover: setas / A D · Lançar: Espaço ou Cima · Iniciar: Enter',
+        controlsTouch: 'Mover: ◀ ▶ · Lançar: LANÇAR · Iniciar: toque',
+        pressStartTouch: 'TOQUE PARA COMEÇAR',
+        playAgainTouch: 'TOQUE PARA JOGAR DE NOVO',
+        launchTouch: 'Toque em LANÇAR para servir',
+        startBtn: 'INICIAR',
+        launchBtn: 'LANÇAR',
         score: 'PONTOS',
         highScore: 'RECORDE',
         level: 'NV',
@@ -143,6 +191,86 @@ window.__ModuleLoader__.load({
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: auto-detect touch devices (phones / tablets). On
+    // touch devices an on-screen control bar (◀ ▶ paddle hold buttons +
+    // LAUNCH + START) appears and hints switch to tap wording; keyboard
+    // input (arrows / A D / Space / Up / Enter) always stays active.
+    // Re-checks on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo() {
+      const rootRef = useRef(null);
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -151,6 +279,9 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active; read by the
+    // draw functions to pick tap wording for hints.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Arena geometry. A 600x440 landscape canvas: a 36px HUD strip on
@@ -573,7 +704,11 @@ window.__ModuleLoader__.load({
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(159, 178, 216, ' + pulse.toFixed(3) + ')';
       ctx.font = '11px "Courier New", Courier, monospace';
-      ctx.fillText(tk('launch'), W / 2, H - 52);
+      ctx.fillText(
+        touchUIFlag ? tk('launchTouch') : tk('launch'),
+        W / 2,
+        H - 52,
+      );
     }
 
     function drawMenu(ctx, g) {
@@ -600,11 +735,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, HUD_H + 140);
       ctx.fillStyle = '#9fb2d8';
       ctx.font = '12px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 185);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        HUD_H + 185,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 235);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 235,
+        );
       }
     }
 
@@ -624,7 +767,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#8bff5e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('playAgain'), W / 2, HUD_H + 235);
+        ctx.fillText(
+          touchUIFlag ? tk('playAgainTouch') : tk('playAgain'),
+          W / 2,
+          HUD_H + 235,
+        );
       }
     }
 
@@ -717,6 +864,11 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection + bridge so the touch-only control
+      // bar can reach the game object.
+      const dev = useDeviceInfo();
+      const gameRef = useRef(null);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -725,6 +877,7 @@ window.__ModuleLoader__.load({
         const ctx = canvas.getContext('2d');
         if (!ctx) return undefined;
         const g = createGame();
+        gameRef.current = g;
 
         let vw = 0;
         let vh = 0;
@@ -843,9 +996,61 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
+      // --- touch-only on-screen controls ---------------------------------
+      // ◀ ▶ are hold buttons writing the same g.keys flags the keyboard
+      // sets (pointer capture keeps the hold alive when a finger slides
+      // off; each button tracks its own pointerId). LAUNCH / START taps
+      // set the same g.pressed flags Space/Up/Enter set. Keyboard input
+      // is never gated.
+      const holdProps = (keyName) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const el = e.currentTarget;
+          if (el.setPointerCapture) {
+            try {
+              el.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // capture unsupported; pointerup/cancel still release
+            }
+          }
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = true;
+        },
+        onPointerUp: () => {
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = false;
+        },
+        onPointerCancel: () => {
+          const g = gameRef.current;
+          if (g) g.keys[keyName] = false;
+        },
+      });
+      const tapProps = (flagName) => ({
+        onPointerDown: (e) => {
+          e.preventDefault();
+          const g = gameRef.current;
+          if (g) g.pressed[flagName] = true;
+        },
+      });
+      const ctlBtnStyle = {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'inherit',
+        borderRadius: 8,
+        minWidth: 44,
+        minHeight: 44,
+        fontSize: 15,
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        padding: '0 10px',
+      };
+
       return h(
         'div',
         {
+          ref: dev.rootRef,
           style: {
             display: 'flex',
             flexDirection: 'column',
@@ -886,7 +1091,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            t('controls'),
+            t(dev.touchUI ? 'controlsTouch' : 'controls'),
           ),
         ),
         h(
@@ -908,14 +1113,94 @@ window.__ModuleLoader__.load({
             ref: canvasRef,
             role: 'img',
             'aria-label': t('title'),
+            // Touch-only: tapping the canvas acts like Enter.
+            onPointerDown: dev.touchUI
+              ? (e) => {
+                  e.preventDefault();
+                  const g = gameRef.current;
+                  if (g) g.pressed.enter = true;
+                }
+              : undefined,
             style: {
               display: 'block',
               background: '#000',
               borderRadius: 4,
               imageRendering: 'pixelated',
+              // Keep page gestures from stealing taps on the game surface.
+              touchAction: 'none',
             },
           }),
         ),
+        // Touch-only control bar: ◀ ▶ hold + LAUNCH + START. Hidden on
+        // desktop (arrows / A D / Space / Up / Enter remain the only
+        // inputs there).
+        dev.touchUI
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 16px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
+                  borderTop: '1px solid var(--dsw-alias-border-l1)',
+                  background: 'var(--dsw-alias-bg-layer-1)',
+                  flexShrink: 0,
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                },
+              },
+              h(
+                'div',
+                { style: { display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '◀',
+                    ...holdProps('left'),
+                    style: ctlBtnStyle,
+                  },
+                  '◀',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': '▶',
+                    ...holdProps('right'),
+                    style: ctlBtnStyle,
+                  },
+                  '▶',
+                ),
+              ),
+              h(
+                'div',
+                { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('launchBtn'),
+                    ...tapProps('launch'),
+                    style: { ...ctlBtnStyle, minWidth: 72, fontWeight: 700 },
+                  },
+                  t('launchBtn'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'aria-label': t('startBtn'),
+                    ...tapProps('enter'),
+                    style: ctlBtnStyle,
+                  },
+                  t('startBtn'),
+                ),
+              ),
+            )
+          : null,
       );
     }
 

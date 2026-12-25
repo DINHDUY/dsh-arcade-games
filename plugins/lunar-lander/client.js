@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'lunar-lander.panel';
     const PANEL_ID = 'lunar-lander';
@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
         'panel.label': 'Lunar Lander',
         title: 'Lunar Lander',
         controls: 'Thrust: Space · Steer: ← / → · Start: Enter',
+        controlsTouch: 'Thrust: hold middle · Steer: hold left / right third · Start: tap',
         fuel: 'FUEL',
         altitude: 'ALT',
         velocity: 'VEL',
@@ -27,12 +28,14 @@ window.__ModuleLoader__.load({
         crashed: 'CRASHED',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO START',
       },
 
       zh: {
         'panel.label': '月球着陆器',
         title: '月球着陆器',
         controls: '推力：空格 · 侧推：← / → · 开始：回车',
+        controlsTouch: '推力：按住中间 · 侧推：按住左/右三分之一 · 开始：点击',
         fuel: '燃料',
         altitude: '高度',
         velocity: '速度',
@@ -41,10 +44,95 @@ window.__ModuleLoader__.load({
         crashed: '坠毁',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击开始',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: the pointer input model is already complete
+    // (hold left/right third = lateral thrusters, middle = main
+    // engine, multi-finger via a pointers Map, tap-to-start;
+    // touchAction none pre-existing). The wave only adds touch
+    // wording variants. Keyboard input (Space/Enter start, arrows
+    // steer, Space thrust) is never gated. Auto-detected via
+    // ontouchstart / maxTouchPoints / (pointer: coarse),
+    // re-checked on resize / orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -53,6 +141,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // Logical canvas size; the render loop letterboxes/scales it to fit
     // the wrapper so gameplay is identical on every viewport.
@@ -665,11 +755,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title'), W / 2, H * 0.34);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '11px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, H * 0.34 + 42);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        H * 0.34 + 42,
+      );
       if ((Math.floor(Date.now() / 500) & 1) === 0) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, H * 0.34 + 92);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          H * 0.34 + 92,
+        );
       }
       ctx.textAlign = 'left';
     }
@@ -711,7 +809,11 @@ window.__ModuleLoader__.load({
         if ((Math.floor(Date.now() / 500) & 1) === 0) {
           ctx.fillStyle = '#ffd23e';
           ctx.font = 'bold 12px "Courier New", Courier, monospace';
-          ctx.fillText(tk('pressStart'), W / 2, 248);
+          ctx.fillText(
+            touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+            W / 2,
+            248,
+          );
         }
       }
       ctx.textAlign = 'left';
@@ -769,6 +871,10 @@ window.__ModuleLoader__.load({
     function LunarLanderGame({ t }) {
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: wording variants only (the
+      // pointer input model is already complete).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;

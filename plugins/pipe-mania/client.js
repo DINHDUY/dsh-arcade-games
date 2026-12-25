@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'pipe-mania.panel';
     const PANEL_ID = 'pipe-mania';
@@ -21,11 +21,13 @@ window.__ModuleLoader__.load({
         title: 'Pipe Mania',
         controls:
           'Click / Space: rotate · Right-click / Z: counter-clockwise · Arrows: move cursor · R: restart · N: next level',
+        controlsTouch: 'Rotate: tap · Counter-clockwise: hold · Cursor: arrows · Overlays: tap to continue',
         level: 'LEVEL',
         moves: 'MOVES',
         youWin: 'YOU WIN!',
         gameOver: 'GAME OVER',
         pressStart: 'PRESS ENTER TO START',
+        pressStartTouch: 'TAP TO CONTINUE',
       },
 
       zh: {
@@ -33,15 +35,102 @@ window.__ModuleLoader__.load({
         title: '管道工',
         controls:
           '点击 / 空格：旋转 · 右键 / Z：逆时针 · 方向键：移动光标 · R：重启 · N：下一关',
+        controlsTouch: '旋转：点击 · 逆时针：按住 · 光标：方向键 · 覆盖层：点击继续',
         level: '关卡',
         moves: '步数',
         youWin: '通水成功！',
         gameOver: '游戏结束',
         pressStart: '按回车键开始',
+        pressStartTouch: '点击继续',
       },
     };
 
     // Locale translate; bound in apply(). Falls back to the key itself.
+    // ------------------------------------------------------------------
+    // Touch support: tap-to-rotate and tap-to-advance overlays
+    // already follow pointer events (touchAction none
+    // pre-existing). The wave adds (a) hold-to-rotate-
+    // counter-clockwise (touch replacement for right-click / Z),
+    // using deferred taps so quick-release still rotates
+    // clockwise, and (b) touch wording variants. Mouse input and
+    // keyboard are never gated. Auto-detected via ontouchstart /
+    // maxTouchPoints / (pointer: coarse), re-checked on resize /
+    // orientation / pointer changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
     let T = (key) => key;
     function tk(key) {
       try {
@@ -50,6 +139,8 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ------------------------------------------------------------------
     // Canvas geometry. A 640x680 logical canvas with a 40px HUD strip on
@@ -754,11 +845,19 @@ window.__ModuleLoader__.load({
       ctx.fillText(tk('title').toUpperCase(), W / 2, HUD_H + 150);
       ctx.fillStyle = '#9fb3d1';
       ctx.font = '11px "Courier New", Courier, monospace';
-      ctx.fillText(tk('controls'), W / 2, HUD_H + 200);
+      ctx.fillText(
+        touchUIFlag ? tk('controlsTouch') : tk('controls'),
+        W / 2,
+        HUD_H + 200,
+      );
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 13px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 260);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 260,
+        );
       }
     }
 
@@ -780,7 +879,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 260);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 260,
+        );
       }
     }
 
@@ -798,7 +901,11 @@ window.__ModuleLoader__.load({
       if (blinkOn(g)) {
         ctx.fillStyle = '#ffd23e';
         ctx.font = 'bold 12px "Courier New", Courier, monospace';
-        ctx.fillText(tk('pressStart'), W / 2, HUD_H + 240);
+        ctx.fillText(
+          touchUIFlag ? tk('pressStartTouch') : tk('pressStart'),
+          W / 2,
+          HUD_H + 240,
+        );
       }
     }
 
@@ -922,6 +1029,10 @@ window.__ModuleLoader__.load({
           : (key) => DICTS.en[key] || key;
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
+      // Touch device auto-detection: hold-to-rotate-ccw gesture and
+      // wording variants (input model otherwise unchanged).
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const canvas = canvasRef.current;
@@ -968,10 +1079,34 @@ window.__ModuleLoader__.load({
           return { x, y };
         }
 
+        // Touch: deferred taps — a quick release rotates clockwise,
+        // a hold rotates counter-clockwise (the touch replacement
+        // for right-click / Z). Overlays advance on tap for every
+        // pointer type; mouse behavior is unchanged.
+        const HOLD_MS = 450;
+        const MOVE_TOL = 12;
+        const touchPresses = new Map();
         const onPointerDown = (e) => {
           e.preventDefault();
           const st = g.state;
           if (st === 'playing') {
+            if (e.pointerType === 'touch' && touchUIFlag) {
+              const c = cellFromEvent(e);
+              if (!c) return;
+              const entry = {
+                x: c.x,
+                y: c.y,
+                px: e.clientX,
+                py: e.clientY,
+                timer: 0,
+              };
+              entry.timer = setTimeout(() => {
+                touchPresses.delete(e.pointerId);
+                if (g.state === 'playing') rotateTile(g, entry.x, entry.y, -1);
+              }, HOLD_MS);
+              touchPresses.set(e.pointerId, entry);
+              return;
+            }
             const c = cellFromEvent(e);
             if (c) rotateTile(g, c.x, c.y, e.button === 2 || e.shiftKey ? -1 : 1);
           } else if (st === 'menu') {
@@ -981,6 +1116,23 @@ window.__ModuleLoader__.load({
           } else if (st === 'gameover') {
             restartLevel(g);
           }
+        };
+        const onPointerUp = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (!entry) return;
+          clearTimeout(entry.timer);
+          touchPresses.delete(e.pointerId);
+          const dx = Math.abs(e.clientX - entry.px);
+          const dy = Math.abs(e.clientY - entry.py);
+          if (dx <= MOVE_TOL && dy <= MOVE_TOL && g.state === 'playing') {
+            rotateTile(g, entry.x, entry.y, 1); // quick release rotates
+          }
+        };
+        const onPointerCancel = (e) => {
+          const entry = touchPresses.get(e.pointerId);
+          if (!entry) return;
+          clearTimeout(entry.timer);
+          touchPresses.delete(e.pointerId);
         };
         const onPointerMove = (e) => {
           g.hover = cellFromEvent(e);
@@ -993,6 +1145,8 @@ window.__ModuleLoader__.load({
         canvas.addEventListener('pointermove', onPointerMove);
         canvas.addEventListener('pointerleave', onPointerLeave);
         canvas.addEventListener('contextmenu', onContextMenu);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerCancel);
 
         // Keyboard input: arrows move the cursor, Space/Enter rotate
         // (or advance overlays), Z rotates counter-clockwise, R restarts
@@ -1087,6 +1241,8 @@ window.__ModuleLoader__.load({
           canvas.removeEventListener('pointermove', onPointerMove);
           canvas.removeEventListener('pointerleave', onPointerLeave);
           canvas.removeEventListener('contextmenu', onContextMenu);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerCancel);
         };
       }, []);
 

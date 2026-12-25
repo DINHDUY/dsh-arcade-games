@@ -6,9 +6,3 @@ node_modules/
 pnpm-debug.log*
 npm-debug.log*
 .DS_Store
-
-# Generated GitHub Pages mirror of plugin browser halves (node docs/sync.mjs).
-docs/plugins/
-
-# Scratch dir for docs/build-vendor.mjs.
-.vendor-tmp/

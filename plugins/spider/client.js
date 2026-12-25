@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useEffect, useRef } = React;
+    const { useEffect, useRef, useState } = React;
 
     const NS = 'spider.panel';
     const PANEL_ID = 'spider';
@@ -19,20 +19,24 @@ window.__ModuleLoader__.load({
         'panel.label': 'Spider',
         title: 'Spider Solitaire',
         controls: 'Click a run to select, click a pile to move · Click the stock to deal · R: restart',
+        controlsTouch: 'Tap a run to select, tap a pile to move · Tap the stock to deal',
         moves: 'MOVES',
         youWin: 'YOU WIN!',
         gameOver: 'NO MORE MOVES',
         pressStart: 'PRESS ENTER TO DEAL',
+        pressStartTouch: 'TAP TO DEAL',
       },
 
       zh: {
         'panel.label': '蜘蛛纸牌',
         title: '蜘蛛纸牌',
         controls: '点击序列选中，点击目标牌堆移动 · 点击牌堆发牌 · R：重新开局',
+        controlsTouch: '点按序列选中，点按目标牌堆移动 · 点按牌堆发牌',
         moves: '步数',
         youWin: '你赢了！',
         gameOver: '无路可走',
         pressStart: '按回车键发牌',
+        pressStartTouch: '点击发牌',
       },
     };
 
@@ -45,6 +49,91 @@ window.__ModuleLoader__.load({
         return key;
       }
     }
+
+    // ------------------------------------------------------------------
+    // Touch support: tap play already works (the game listens for
+    // click, which taps fire) and non-playing taps deal a new
+    // game. The wave adds wording variants (tap-based hint).
+    // Auto-detected via ontouchstart / maxTouchPoints /
+    // (pointer: coarse), re-checked on resize / orientation
+    // changes.
+    // ------------------------------------------------------------------
+    function touchCapable() {
+      if (typeof window === 'undefined') return false;
+      if ('ontouchstart' in window) return true;
+      return (
+        typeof navigator !== 'undefined' &&
+        (navigator.maxTouchPoints || 0) > 0
+      );
+    }
+
+    function readDeviceInfo(el) {
+      if (typeof window === 'undefined') {
+        return {
+          touch: false,
+          coarse: false,
+          phone: false,
+          tablet: false,
+          touchUI: false,
+          panelW: 1280,
+        };
+      }
+      const touch = touchCapable();
+      const coarse = window.matchMedia
+        ? window.matchMedia('(pointer: coarse)').matches
+        : false;
+      const panelW = (el && el.clientWidth) || window.innerWidth || 1280;
+      const touchUI = touch || coarse;
+      return {
+        touch,
+        coarse,
+        panelW,
+        touchUI,
+        phone: touchUI && panelW < 600,
+        tablet: touchUI && panelW >= 600,
+      };
+    }
+
+    function useDeviceInfo(externalRef) {
+      const ownRef = useRef(null);
+      const rootRef = externalRef || ownRef;
+      const [info, setInfo] = useState(() => readDeviceInfo(null));
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const update = () => setInfo(readDeviceInfo(rootRef.current));
+        const mqs = [];
+        if (window.matchMedia) {
+          const mq = window.matchMedia('(pointer: coarse)');
+          mqs.push(mq);
+          if (mq.addEventListener) mq.addEventListener('change', update);
+          else if (mq.addListener) mq.addListener(update);
+        }
+        window.addEventListener('resize', update);
+        window.addEventListener('orientationchange', update);
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+          ro = new ResizeObserver(update);
+          ro.observe(rootRef.current);
+        }
+        return () => {
+          for (const mq of mqs) {
+            if (mq.removeEventListener) {
+              mq.removeEventListener('change', update);
+            } else if (mq.removeListener) {
+              mq.removeListener(update);
+            }
+          }
+          window.removeEventListener('resize', update);
+          window.removeEventListener('orientationchange', update);
+          if (ro) ro.disconnect();
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return { ...info, rootRef };
+    }
+
+    // Set by the component render when touch UI is active.
+    let touchUIFlag = false;
 
     // ---- Layout (logical canvas units) -------------------------------
     const W = 1000;
@@ -443,13 +532,13 @@ window.__ModuleLoader__.load({
         if (g.state === 'menu') {
           ctx.fillStyle = '#e8ecf5';
           ctx.font = '16px system-ui, sans-serif';
-          ctx.fillText(tk('controls'), W / 2, H / 2 - 8);
+          ctx.fillText(touchUIFlag ? tk('controlsTouch') : tk('controls'), W / 2, H / 2 - 8);
         }
         // Blinking prompt.
         if (Math.floor(g.frame / 30) % 2 === 0) {
           ctx.fillStyle = '#f5a623';
           ctx.font = 'bold 18px system-ui, sans-serif';
-          ctx.fillText(tk('pressStart'), W / 2, H / 2 + 44);
+          ctx.fillText(touchUIFlag ? tk('pressStartTouch') : tk('pressStart'), W / 2, H / 2 + 44);
         }
       }
     }
@@ -491,6 +580,11 @@ window.__ModuleLoader__.load({
       const wrapRef = useRef(null);
       const canvasRef = useRef(null);
       const gameRef = useRef(null);
+      // Touch device auto-detection: tap-based wording. Tap play
+      // already works natively (the game listens for click, which
+      // taps fire), and non-playing taps deal a new game.
+      const dev = useDeviceInfo(wrapRef);
+      touchUIFlag = dev.touchUI;
 
       useEffect(() => {
         const wrap = wrapRef.current;
@@ -712,7 +806,7 @@ window.__ModuleLoader__.load({
                 textAlign: 'right',
               },
             },
-            props.t ? props.t('controls') : '',
+            touchUIFlag ? tk('controlsTouch') : (props.t ? props.t('controls') : ''),
           ),
         ),
         h(
